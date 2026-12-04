@@ -76,11 +76,13 @@ interface TemplateBuilderFormProps {
   mode: "create" | "edit";
   defaultValues: BuilderFormValues;
   onSave: (payload: TemplatePayload) => void;
+  /** Lets the page header show the category being built. */
+  onCategoryChange?: (category: BuilderFormValues["category"]) => void;
   isSaving: boolean;
   fieldErrors?: Record<string, string> | null;
 }
 
-export function TemplateBuilderForm({ mode, defaultValues, onSave, isSaving, fieldErrors }: TemplateBuilderFormProps) {
+export function TemplateBuilderForm({ mode, defaultValues, onSave, onCategoryChange, isSaving, fieldErrors }: TemplateBuilderFormProps) {
   const { data: connections, isLoading: loadingConnections, isError: connectionsError } = useActiveWabaConnections();
 
   const form = useForm<BuilderFormValues>({
@@ -174,6 +176,7 @@ export function TemplateBuilderForm({ mode, defaultValues, onSave, isSaving, fie
   const changeCategory = (category: BuilderFormValues["category"]) => {
     if (category === getValues("category")) return;
     setValue("category", category, { shouldDirty: true });
+    onCategoryChange?.(category);
     const buttons = getValues("buttons");
     const isStop = (b: BuilderFormValues["buttons"][number]) =>
       b.type === "quick_reply" && b.text.trim().toLowerCase() === "stop";

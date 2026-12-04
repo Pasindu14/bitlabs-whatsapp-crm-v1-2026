@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import {
 } from "@/features/templates/hooks/use-templates";
 import { useDeleteTemplateDialog } from "@/features/templates/store/template-store";
 import { templateToFormValues, testBuilderValues } from "@/features/templates/schema/template-schema";
-import type { Template, TemplatePayload } from "@/features/templates/types";
+import type { Template, TemplateCategory, TemplatePayload } from "@/features/templates/types";
 import { TemplateBuilderForm } from "./template-builder-form";
 import { TemplatePreview } from "./template-preview";
 import { TemplateStatusBadge } from "./template-status-badge";
@@ -86,6 +87,9 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
   const { data: template, isLoading, isError } = useTemplate(templateId ?? null);
   const create = useCreateTemplate();
   const update = useUpdateTemplate();
+  // The header follows the category picked in the form; until it changes, the saved one (or Marketing for new).
+  const [pickedCategory, setPickedCategory] = useState<TemplateCategory | null>(null);
+  const category = pickedCategory ?? template?.category ?? "Marketing";
 
   const onSave = async (payload: TemplatePayload) => {
     try {
@@ -109,13 +113,13 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
           <div className="flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                Marketing
+                {category}
               </span>
               <span className="text-xs text-muted-foreground">WhatsApp Business Template</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight">{isEdit ? "Edit template" : "New template"}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Build a WhatsApp marketing template and submit it to Meta for approval.
+              Build a WhatsApp {category.toLowerCase()} template and submit it to Meta for approval.
             </p>
           </div>
         </div>
@@ -139,6 +143,7 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
           mode={isEdit ? "edit" : "create"}
           defaultValues={isEdit && template ? templateToFormValues(template) : testBuilderValues()}
           onSave={onSave}
+          onCategoryChange={setPickedCategory}
           isSaving={create.isPending || update.isPending}
           fieldErrors={isEdit ? update.fieldErrors : create.fieldErrors}
         />
