@@ -73,12 +73,26 @@ const ERROR_LABELS: Record<string, string> = {
   "368": "Account restricted by Meta",
   "130429": "Rate limited — will retry",
   "131056": "Rate limited to this number — will retry",
+  "131064": "Blocked — template category violations",
+  "132015": "Template paused for low quality",
 };
 
 // Plain-language explanation shown in the info popover, so a non-technical user understands what
 // happened and what (if anything) they should do — instead of a bare code.
 type ErrorDetail = { meaning: string; action: string };
 const ERROR_DETAILS: Record<string, ErrorDetail> = {
+  "131064": {
+    meaning:
+      "WhatsApp has limited how many messages your account can send because some of your Utility templates were used for promotional content. Utility is only for messages about a customer's own order, booking or payment.",
+    action:
+      "Send offers and news with Marketing templates, and keep Utility templates for transactional updates. The limit runs on a rolling 24-hour window; repeat cases can switch all your Utility templates to Marketing for 7 days or more.",
+  },
+  "132015": {
+    meaning:
+      "WhatsApp paused this template because recipients reported or blocked it too often. While it is paused it cannot be sent.",
+    action:
+      "WhatsApp unpauses it after a few hours, but repeated pauses disable it for good. Send it only to contacts who expect it, or create a new template with clearer wording.",
+  },
   "131049": {
     meaning:
       "WhatsApp didn't deliver this marketing message because the recipient has already hit their limit of marketing messages recently. WhatsApp sets this limit per person — counting messages from all businesses, not just yours — to reduce spam.",

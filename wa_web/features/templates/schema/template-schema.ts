@@ -120,6 +120,10 @@ export const builderSchema = z
   .superRefine((v, ctx) => {
     const isCarousel = v.mode === "carousel";
 
+    // Meta offers media card carousels as Marketing templates only.
+    if (isCarousel && v.category === "Utility")
+      ctx.addIssue({ code: "custom", path: ["category"], message: "Carousels can only be Marketing templates" });
+
     // ── Header ────────────────────────────────────────────────────────────
     // Header/footer/top-level buttons are not allowed on a carousel, so their rules only apply in
     // standard mode (their values are kept in the form so switching back loses nothing).

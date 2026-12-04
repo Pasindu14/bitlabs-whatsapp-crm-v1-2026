@@ -20,6 +20,8 @@ public enum NotificationType
     /// <summary>A general notice with no campaign or template behind it — the chatbot handing a customer to a
     /// person, or a clinic CRM sync problem. Stored as text, so adding it needs no migration.</summary>
     System,
+    /// <summary>Meta has moved (or is about to move) a template to another category, e.g. Utility → Marketing.</summary>
+    TemplateCategoryChanged,
 }
 
 /// <summary>

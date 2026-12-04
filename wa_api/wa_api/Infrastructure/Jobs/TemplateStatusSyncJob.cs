@@ -66,4 +66,59 @@ public class TemplateStatusSyncJob(IServiceScopeFactory scopeFactory, ILogger<Te
 
         logger.LogInformation("TemplateStatusSync: finished at {Time:o}.", now);
     }
+
+    /// <summary>
+    /// Daily safety net for templates already in use. Meta can re-categorize an approved template (Utility →
+    /// Marketing) or pause it for quality; the <c>template_category_update</c> and status webhooks push those,
+    /// but a missed webhook would leave the CRM showing the wrong category indefinitely. One Graph call per
+    /// template per day, so it runs daily rather than with the 15-minute pending poll.
+    /// </summary>
+    public async Task RunLiveTemplatesAsync()
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var meta = scope.ServiceProvider.GetRequiredService<IMetaTemplateClient>();
+        var notifier = scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+        var live = await db.Templates
+            .IgnoreQueryFilters()
+            .Include(t => t.WabaConnection)
+            .Where(t => t.IsActive && t.MetaTemplateId != null
+                        && (t.Status == TemplateStatus.Approved || t.Status == TemplateStatus.Paused))
+            .ToListAsync();
+
+        var now = DateTime.UtcNow;
+        var recategorized = new List<(Template Template, TemplateCategory Previous)>();
+
+        foreach (var t in live)
+        {
+            if (t.WabaConnection is null || string.IsNullOrEmpty(t.MetaTemplateId))
+                continue;
+
+            var status = await meta.GetStatusAsync(t.MetaTemplateId, t.WabaConnection.EncryptedAccessToken);
+            if (status is null)
+                continue;   // transient/auth error — retry tomorrow
+
+            var (prevStatus, prevCategory) = (t.Status, t.Category);
+            TemplateStatusMapper.Apply(t, status, now);
+            if (t.Status != prevStatus)
+                logger.LogInformation("TemplateLiveSync: {Name} ({Lang}) {Previous} → {Status}", t.Name, t.Language, prevStatus, t.Status);
+            if (t.Category != prevCategory)
+            {
+                logger.LogWarning("TemplateLiveSync: {Name} ({Lang}) category {Previous} → {Category}", t.Name, t.Language, prevCategory, t.Category);
+                recategorized.Add((t, prevCategory));
+            }
+        }
+
+        await db.SaveChangesAsync();
+
+        foreach (var (t, previous) in recategorized)
+            await notifier.CreateAsync(
+                t.CompanyId, NotificationType.TemplateCategoryChanged,
+                $"Template \"{t.Name}\" is now {t.Category}",
+                $"WhatsApp moved this template from {previous} to {t.Category}. Messages sent with it are billed at the "
+                + $"{t.Category.ToString().ToLowerInvariant()} rate.");
+
+        logger.LogInformation("TemplateLiveSync: checked {Count} template(s), {Changed} re-categorized.", live.Count, recategorized.Count);
+    }
 }

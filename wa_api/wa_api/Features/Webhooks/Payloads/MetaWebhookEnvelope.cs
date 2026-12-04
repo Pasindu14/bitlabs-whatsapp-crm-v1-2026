@@ -43,6 +43,14 @@ public sealed class WebhookValue
     [JsonPropertyName("message_template_name")] public string? MessageTemplateName { get; set; }
     [JsonPropertyName("message_template_language")] public string? MessageTemplateLanguage { get; set; }
     [JsonPropertyName("reason")] public string? Reason { get; set; }
+
+    // ── field = "template_category_update" (shares the message_template_* ids above) ──
+    // Advance notice: correct_category (what it will become) + category_update_timestamp; new_category is
+    // then the CURRENT category. Actual change: previous_category + new_category (the one now in effect).
+    [JsonPropertyName("previous_category")] public string? PreviousCategory { get; set; }
+    [JsonPropertyName("new_category")] public string? NewCategory { get; set; }
+    [JsonPropertyName("correct_category")] public string? CorrectCategory { get; set; }
+    [JsonPropertyName("category_update_timestamp")] public long? CategoryUpdateTimestamp { get; set; }
 }
 
 public sealed class WebhookMetadata

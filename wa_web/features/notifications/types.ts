@@ -8,7 +8,9 @@ export type NotificationType =
   | "CampaignThrottled"
   | "CampaignCompleted"
   // A chatbot handoff ("a customer needs a person") or a clinic CRM sync problem.
-  | "System";
+  | "System"
+  // Meta moved, or is about to move, a template to another category (e.g. Utility → Marketing).
+  | "TemplateCategoryChanged";
 
 export interface Notification {
   id: string;

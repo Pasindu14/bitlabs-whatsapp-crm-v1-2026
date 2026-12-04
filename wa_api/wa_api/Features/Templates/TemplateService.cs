@@ -136,6 +136,7 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
             ?? throw new NotFoundException("WabaConnection", request.WabaConnectionId);
 
         Validate(name, request.Components);
+        EnsureCategoryFits(request.Category ?? TemplateCategory.Marketing, request.Components);
 
         // Uniqueness is per-company (query filter) on (Name, Language) — same name, other language is OK.
         if (await db.Templates.AnyAsync(t => t.Name == name && t.Language == language, ct))
@@ -177,6 +178,7 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
             ?? throw new NotFoundException("WabaConnection", request.WabaConnectionId);
 
         Validate(name, request.Components);
+        EnsureCategoryFits(request.Category ?? template.Category, request.Components);
 
         // Uniqueness on (Name, Language) must exclude the row being edited.
         if (await db.Templates.AnyAsync(t => t.Id != id && t.Name == name && t.Language == language, ct))
@@ -236,6 +238,7 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
 
         // Re-validate the structure before spending a network call.
         Validate(template.Name, template.Components);
+        EnsureCategoryFits(template.Category, template.Components);
 
         var payload = TemplateMapper.ToCreatePayload(template);
         var result = await meta.CreateAsync(template.WabaId, conn.EncryptedAccessToken, payload, ct);
@@ -300,6 +303,17 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
     /// name format, mandatory body, contiguous positional variables, and a sample value for every
     /// variable (body, header text, dynamic URL) + a media handle for media headers.
     /// </summary>
+    /// <summary>
+    /// Meta only offers media card carousels as Marketing templates, so a Utility carousel would be refused at
+    /// submit. Catch it while the template is still a draft.
+    /// </summary>
+    public static void EnsureCategoryFits(TemplateCategory category, TemplateComponents c)
+    {
+        if (category == TemplateCategory.Utility && c.Carousel is { Cards.Count: > 0 })
+            throw new BusinessRuleException("TEMPLATE_CAROUSEL_MARKETING_ONLY",
+                "WhatsApp only allows carousels in Marketing templates. Switch the category to Marketing or use a standard template.");
+    }
+
     public static void Validate(string name, TemplateComponents c)
     {
         var fields = new Dictionary<string, string[]>();

@@ -379,6 +379,7 @@ try
     builder.Services.AddScoped<wa_api.Features.Webhooks.Processing.WebhookPostCommitActions>();
     // All handlers share one interface so the dispatcher receives them via IEnumerable<IWebhookEventHandler>.
     builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.TemplateStatusWebhookHandler>();
+    builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.TemplateCategoryWebhookHandler>();
     builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.MessageStatusWebhookHandler>();
     builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.InboundMessageWebhookHandler>();
     // Phase 7 (Conversation module): InboundMessageWebhookHandler now upserts the contact + conversation,
@@ -507,6 +508,8 @@ try
     // so there is no monthly usage reset. RemoveIfExists cleans up any schedule left in Hangfire.
     RecurringJob.RemoveIfExists("subscription-period-reset");
     RecurringJob.AddOrUpdate<TemplateStatusSyncJob>("template-status-sync", j => j.RunAsync(), Cron.MinuteInterval(15));
+    // Approved/paused templates: catches a Meta re-categorization or pause whose webhook was missed. 02:30 UTC.
+    RecurringJob.AddOrUpdate<TemplateStatusSyncJob>("template-live-sync", j => j.RunLiveTemplatesAsync(), Cron.Daily(2, 30));
     // Hands paused threads back to the bot when their takeover window expires, so an agent who replied
     // once and moved on does not silently orphan the conversation.
     RecurringJob.AddOrUpdate<wa_api.Features.Bot.Jobs.BotAutoResumeJob>(

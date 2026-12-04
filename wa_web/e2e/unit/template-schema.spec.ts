@@ -182,4 +182,9 @@ test.describe("carousel payload + round trip", () => {
     const template = { id: "t1", wabaId: "w", status: "Draft", isActive: true, createdAt: "", parameterFormat: "Positional", ...payload } as Template;
     expect(templateToFormValues(template).category).toBe("Utility");
   });
+
+  test("a carousel can't be a utility template", () => {
+    const v = carousel({ category: "Utility" });
+    expect(messages(v)).toContain("category: Carousels can only be Marketing templates");
+  });
 });

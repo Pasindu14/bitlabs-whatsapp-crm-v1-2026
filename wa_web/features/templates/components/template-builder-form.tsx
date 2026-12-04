@@ -179,6 +179,8 @@ export function TemplateBuilderForm({ mode, defaultValues, onSave, isSaving, fie
       b.type === "quick_reply" && b.text.trim().toLowerCase() === "stop";
     if (category === "Utility") {
       setValue("buttons", buttons.filter((b) => !isStop(b)), { shouldDirty: true });
+      // Meta only allows carousels as Marketing; the carousel fields are kept, so switching back restores them.
+      if (getValues("mode") === "carousel") setValue("mode", "standard", { shouldDirty: true });
     } else if (!buttons.some(isStop) && buttons.length < 10) {
       setValue(
         "buttons",
@@ -287,6 +289,7 @@ export function TemplateBuilderForm({ mode, defaultValues, onSave, isSaving, fie
                   <ToggleGroupItem
                     key={o.mode}
                     value={o.mode}
+                    disabled={o.mode === "carousel" && values.category === "Utility"}
                     className="block h-auto w-full rounded-lg p-3 text-left font-normal whitespace-normal data-[state=on]:border-primary data-[state=on]:bg-primary/5"
                   >
                     <p className="text-sm font-medium">{o.title}</p>
@@ -294,6 +297,9 @@ export function TemplateBuilderForm({ mode, defaultValues, onSave, isSaving, fie
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
+              {values.category === "Utility" && (
+                <p className="text-xs text-muted-foreground">WhatsApp only allows carousels in Marketing templates.</p>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

@@ -43,6 +43,7 @@ function typeLabel(type: NotificationType): string {
     QuotaWarning1Day: "Quota",
     QuotaWarningToday: "Quota",
     System: "Chatbot",
+    TemplateCategoryChanged: "Template",
   };
   return map[type] ?? type;
 }
