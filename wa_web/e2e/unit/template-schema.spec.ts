@@ -164,7 +164,6 @@ test.describe("carousel payload + round trip", () => {
       isActive: true,
       createdAt: "",
       parameterFormat: "Positional",
-      category: "Marketing",
       ...payload,
     } as Template;
     const back = templateToFormValues(template);
@@ -173,5 +172,14 @@ test.describe("carousel payload + round trip", () => {
     expect(back.cardButtonTypes).toEqual(["url"]);
     expect(back.cards.map((c) => c.buttons[0].url)).toEqual(["https://x.com/0", "https://x.com/1"]);
     expect(messages(back)).toEqual([]);
+  });
+
+  test("a utility template keeps its category through save and edit", () => {
+    const v = { ...emptyBuilderValues(), wabaConnectionId: "c1", name: "order_ready", category: "Utility" as const, body: "Your order is ready.", buttons: [] };
+    expect(messages(v)).toEqual([]);
+    const payload = buildTemplatePayload(v);
+    expect(payload.category).toBe("Utility");
+    const template = { id: "t1", wabaId: "w", status: "Draft", isActive: true, createdAt: "", parameterFormat: "Positional", ...payload } as Template;
+    expect(templateToFormValues(template).category).toBe("Utility");
   });
 });

@@ -169,6 +169,25 @@ export function TemplateBuilderForm({ mode, defaultValues, onSave, isSaving, fie
     }
   };
 
+  // Marketing carries a one-tap "Stop" opt-out (the API adds one at submit anyway); Utility doesn't need it,
+  // and a Stop button on a transactional message only invites customers to block updates they asked for.
+  const changeCategory = (category: BuilderFormValues["category"]) => {
+    if (category === getValues("category")) return;
+    setValue("category", category, { shouldDirty: true });
+    const buttons = getValues("buttons");
+    const isStop = (b: BuilderFormValues["buttons"][number]) =>
+      b.type === "quick_reply" && b.text.trim().toLowerCase() === "stop";
+    if (category === "Utility") {
+      setValue("buttons", buttons.filter((b) => !isStop(b)), { shouldDirty: true });
+    } else if (!buttons.some(isStop) && buttons.length < 10) {
+      setValue(
+        "buttons",
+        [...buttons, { type: "quick_reply", text: "Stop", url: "", urlExample: "", phoneNumber: "", example: "" }],
+        { shouldDirty: true },
+      );
+    }
+  };
+
   const submit = handleSubmit((v) => onSave(buildTemplatePayload(v)));
 
   return (
@@ -177,8 +196,38 @@ export function TemplateBuilderForm({ mode, defaultValues, onSave, isSaving, fie
         {/* ── Form ─────────────────────────────────────────────────── */}
         <div className="space-y-6">
           <SectionCard title="Basics" step={1}>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Category is fixed to Marketing in this version.</span>
+            <div className="space-y-2">
+              <Label>Category</Label>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                value={values.category}
+                disabled={isSaving}
+                onValueChange={(v) => v && changeCategory(v as BuilderFormValues["category"])}
+                className="grid w-full items-stretch gap-2 sm:grid-cols-2"
+              >
+                {(
+                  [
+                    { category: "Marketing", title: "Marketing", hint: "Offers, promotions, news. Gets a Stop button." },
+                    { category: "Utility", title: "Utility", hint: "About a booking, order or payment. Cheaper." },
+                  ] as const
+                ).map((o) => (
+                  <ToggleGroupItem
+                    key={o.category}
+                    value={o.category}
+                    className="block h-auto w-full rounded-lg p-3 text-left font-normal whitespace-normal data-[state=on]:border-primary data-[state=on]:bg-primary/5"
+                  >
+                    <p className="text-sm font-medium">{o.title}</p>
+                    <p className="text-xs text-muted-foreground">{o.hint}</p>
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              {values.category === "Utility" && (
+                <p className="text-xs text-muted-foreground">
+                  Keep it free of offers and discounts. Meta checks the text and moves promotional ones to
+                  Marketing, which is billed at the marketing rate.
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">

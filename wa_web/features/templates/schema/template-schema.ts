@@ -8,6 +8,7 @@ import {
   CAROUSEL_MAX_CARDS,
   CAROUSEL_MAX_CARD_BUTTONS,
   CAROUSEL_CARD_TEXT_MAX,
+  TEMPLATE_CATEGORIES,
   type CardButtonType,
   type CarouselCard,
   type Template,
@@ -99,6 +100,7 @@ export const builderSchema = z
       .max(512)
       .regex(NAME_RE, "Lowercase letters, numbers and underscores only — no spaces"),
     language: z.string().trim().min(2, "Select a language"),
+    category: z.enum(TEMPLATE_CATEGORIES),
     mode: z.enum(["standard", "carousel"]),
     headerType: z.enum(HEADER_TYPES),
     headerText: z.string().trim().max(60, "Max 60 characters"),
@@ -252,6 +254,7 @@ export function emptyBuilderValues(): BuilderFormValues {
     wabaConnectionId: "",
     name: "",
     language: "en_US",
+    category: "Marketing",
     mode: "standard",
     headerType: "none",
     headerText: "",
@@ -335,7 +338,7 @@ export function buildTemplatePayload(v: BuilderFormValues): TemplatePayload {
       buttons: [],
       carousel: { cards },
     };
-    return { wabaConnectionId: v.wabaConnectionId, name: v.name, language: v.language, components };
+    return { wabaConnectionId: v.wabaConnectionId, name: v.name, language: v.language, category: v.category, components };
   }
 
   const header: TemplateHeader | null =
@@ -363,7 +366,7 @@ export function buildTemplatePayload(v: BuilderFormValues): TemplatePayload {
     carousel: null,
   };
 
-  return { wabaConnectionId: v.wabaConnectionId, name: v.name, language: v.language, components };
+  return { wabaConnectionId: v.wabaConnectionId, name: v.name, language: v.language, category: v.category, components };
 }
 
 /** Maps a loaded template back into builder form values (for editing a draft). */
@@ -380,6 +383,7 @@ export function templateToFormValues(t: Template): BuilderFormValues {
     wabaConnectionId: t.wabaConnectionId,
     name: t.name,
     language: t.language,
+    category: t.category === "Utility" ? "Utility" : "Marketing",
     mode: isCarousel ? "carousel" : "standard",
     headerType: HEADER_TYPES.includes(headerType) ? headerType : "none",
     headerText: h?.text ?? "",

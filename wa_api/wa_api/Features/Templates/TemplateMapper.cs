@@ -86,7 +86,7 @@ public static partial class TemplateMapper
         {
             ["name"] = t.Name,
             ["language"] = t.Language,
-            ["category"] = t.Category.ToString().ToUpperInvariant(),   // MARKETING
+            ["category"] = t.Category.ToString().ToUpperInvariant(),   // MARKETING or UTILITY
             ["parameter_format"] = "POSITIONAL",
             ["allow_category_change"] = true,                          // let Meta re-tag rather than reject
             ["components"] = components,

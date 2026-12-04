@@ -52,6 +52,11 @@ export function getTemplateColumns(actions: TemplateColumnActions): ColumnDef<Te
               <div className="truncate font-medium">{t.name}</div>
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-xs text-muted-foreground uppercase">{t.language}</span>
+                {t.category === "Utility" && (
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                    Utility
+                  </span>
+                )}
                 {t.isCarousel && (
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400">
                     <GalleryHorizontal className="h-3 w-3" />

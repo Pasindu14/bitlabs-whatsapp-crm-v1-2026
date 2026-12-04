@@ -148,7 +148,7 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
             WabaId = conn.WabaId,
             Name = name,
             Language = language,
-            Category = TemplateCategory.Marketing,
+            Category = request.Category ?? TemplateCategory.Marketing,
             ParameterFormat = TemplateParameterFormat.Positional,
             Components = Normalize(request.Components),
             Status = TemplateStatus.Draft,
@@ -187,6 +187,7 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
         template.WabaId = conn.WabaId;
         template.Name = name;
         template.Language = language;
+        if (request.Category is { } category) template.Category = category;
         template.Components = Normalize(request.Components);
         await db.SaveChangesAsync(ct);
 

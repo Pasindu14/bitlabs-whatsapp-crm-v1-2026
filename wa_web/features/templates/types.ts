@@ -2,8 +2,10 @@
  *  service switches on these exact lowercase strings (Plan 004). */
 
 export type TemplateStatus = "Draft" | "Pending" | "Approved" | "Rejected" | "Paused" | "Disabled";
-// "Utility" templates come from the chatbot's starter pack (follow-ups, appointment notices, staff alerts).
-export type TemplateCategory = "Marketing" | "Utility";
+// Marketing = offers and promotions. Utility = about something the customer did (booking, order, payment):
+// cheaper, and no opt-out button needed. Meta has the final say and may re-tag a Utility as Marketing.
+export const TEMPLATE_CATEGORIES = ["Marketing", "Utility"] as const;
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 export type TemplateParameterFormat = "Positional";
 
 /** Header kinds the builder offers (Meta also supports "location"; not built in v1). */
@@ -122,6 +124,7 @@ export interface TemplateRow {
   isActive: boolean;
   createdAt: string;
   approvedAt: string | null;
+  category: TemplateCategory;
   /** True for media card carousel templates (drives the "Carousel" badge in the list). */
   isCarousel: boolean;
   // Index signature required by the @data-table ExportableData constraint.
@@ -133,6 +136,7 @@ export interface TemplatePayload {
   wabaConnectionId: string;
   name: string;
   language: string;
+  category: TemplateCategory;
   components: TemplateComponents;
 }
 
@@ -158,6 +162,7 @@ export function toTemplateRow(t: Template): TemplateRow {
     isActive: t.isActive,
     createdAt: t.createdAt,
     approvedAt: t.approvedAt ?? null,
+    category: t.category,
     isCarousel: !!t.components?.carousel?.cards?.length,
   };
 }

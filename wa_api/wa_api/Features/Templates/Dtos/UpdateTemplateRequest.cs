@@ -11,5 +11,7 @@ public record UpdateTemplateRequest(
     [Required] Guid WabaConnectionId,
     [Required, StringLength(512, MinimumLength = 1)] string Name,
     [Required, StringLength(20, MinimumLength = 2)] string Language,
-    [Required] TemplateComponents Components
+    [Required] TemplateComponents Components,
+    // Null keeps the draft's current category (older clients don't send it).
+    TemplateCategory? Category = null
 );

@@ -19,6 +19,14 @@ public static class TemplateStatusMapper
         _ => null,
     };
 
+    /// <summary>Maps Meta's category; null for ones we don't model (e.g. AUTHENTICATION) → leave as-is.</summary>
+    public static TemplateCategory? ParseCategory(string? metaCategory) => metaCategory?.ToUpperInvariant() switch
+    {
+        "MARKETING" => TemplateCategory.Marketing,
+        "UTILITY" => TemplateCategory.Utility,
+        _ => null,
+    };
+
     /// <summary>Applies a polled status onto the template: maps status, captures/clears the
     /// rejection reason, stamps <c>ApprovedAt</c> on first approval, and stamps <c>LastSyncedAt</c>.</summary>
     public static void Apply(Template t, MetaTemplateStatus status, DateTime now)
@@ -26,6 +34,10 @@ public static class TemplateStatusMapper
         if (Parse(status.Status) is { } mapped)
             t.Status = mapped;
         t.RejectionReason = t.Status == TemplateStatus.Rejected ? status.RejectionReason : null;
+        // Meta decides the final category and may move a "utility" template to Marketing (it is billed as
+        // whatever Meta says). Mirror it so the UI and the opt-out rules match what is actually sent.
+        if (ParseCategory(status.Category) is { } category)
+            t.Category = category;
         // Record when Meta first approved it. Set once and never overwritten, so a later
         // Paused→Approved cycle keeps the original approval time.
         if (t.Status == TemplateStatus.Approved && t.ApprovedAt is null)
