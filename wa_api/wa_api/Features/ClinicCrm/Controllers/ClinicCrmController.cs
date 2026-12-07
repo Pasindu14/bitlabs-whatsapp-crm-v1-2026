@@ -10,14 +10,15 @@ using wa_api.Features.ClinicCrm.Dtos;
 namespace wa_api.Features.ClinicCrm.Controllers;
 
 /// <summary>
-/// The company's link to its clinic's CRM (plan 014). COMPANY-SCOPED and gated on <c>manage_bot</c>,
-/// like the rest of the assistant's settings.
+/// The company's link to its clinic's CRM (plan 014). COMPANY-SCOPED. It has its own plan feature,
+/// <c>manage_clinic_crm</c>, that the superadmin switches on per plan — it is NOT part of the chatbot, and
+/// telling the clinic's CRM about new messages works without the chatbot.
 /// </summary>
 [ApiController]
 [Route("clinic-crm")]
 [Authorize]
-[RequirePermission(Permission.ManageBot)]
-[RequirePlanFeature(Permission.ManageBot)]
+[RequirePermission(Permission.ManageClinicCrm)]
+[RequirePlanFeature(Permission.ManageClinicCrm)]
 [RefreshBotGate]
 public class ClinicCrmController(IClinicCrmSettingsService settings) : ControllerBase
 {

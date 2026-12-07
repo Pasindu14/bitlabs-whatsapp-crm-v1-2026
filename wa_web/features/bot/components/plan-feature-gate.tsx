@@ -14,7 +14,7 @@ export function PlanFeatureGate({
   feature,
   children,
 }: {
-  feature: "chatbot" | "calendar";
+  feature: "chatbot" | "calendar" | "clinicCrm";
   children: ReactNode;
 }) {
   const access = useBotAccess();
@@ -28,7 +28,8 @@ export function PlanFeatureGate({
   }
 
   if (!access[feature]) {
-    const name = feature === "chatbot" ? "The chatbot" : "The calendar";
+    const name =
+      feature === "chatbot" ? "The chatbot" : feature === "calendar" ? "The calendar" : "The clinic CRM link";
     return (
       <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-8 py-16 text-center">
         <Lock className="size-8 text-muted-foreground" />

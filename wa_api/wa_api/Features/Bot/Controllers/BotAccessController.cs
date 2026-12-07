@@ -14,7 +14,9 @@ public sealed record BotAccessResponse(
     /// <summary>The caller's plan includes the chatbot.</summary>
     bool Chatbot,
     /// <summary>The caller's plan includes the calendar.</summary>
-    bool Calendar);
+    bool Calendar,
+    /// <summary>The caller's plan includes the clinic CRM link.</summary>
+    bool ClinicCrm);
 
 /// <summary>
 /// Readable by any signed-in tenant user and NOT plan-gated — it is the endpoint that reports the gate, so
@@ -32,12 +34,13 @@ public class BotAccessController(IBotGate gate, IPlanFeatureGate planFeatures, I
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         if (tenant.CompanyId is not { } companyId)
-            return Ok(ResponseHelper.Ok(new BotAccessResponse(gate.GloballyEnabled, false, false), CorrelationId));
+            return Ok(ResponseHelper.Ok(new BotAccessResponse(gate.GloballyEnabled, false, false, false), CorrelationId));
 
         var response = new BotAccessResponse(
             gate.GloballyEnabled,
             await planFeatures.HasFeatureAsync(companyId, Permission.ManageBot, ct),
-            await planFeatures.HasFeatureAsync(companyId, Permission.ManageCalendar, ct));
+            await planFeatures.HasFeatureAsync(companyId, Permission.ManageCalendar, ct),
+            await planFeatures.HasFeatureAsync(companyId, Permission.ManageClinicCrm, ct));
 
         return Ok(ResponseHelper.Ok(response, CorrelationId));
     }

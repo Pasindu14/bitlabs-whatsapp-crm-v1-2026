@@ -72,6 +72,101 @@ export function ClinicCrmSettingsView() {
   );
 }
 
+/**
+ * What a company admin sees: the connection is set up for them, so there is nothing to type — only two
+ * switches. Each one saves on its own, keeping the stored address, client ID and secret as they are.
+ * (The full form, `ClinicCrmSettingsView`, is for whoever sets the connection up.)
+ */
+export function ClinicCrmSwitchesView() {
+  const { data: settings, isLoading } = useClinicCrm();
+  const save = useSaveClinicCrm();
+
+  if (isLoading || !settings) return <Skeleton className="h-64 w-full rounded-xl" />;
+
+  if (!settings.configured || !settings.baseUrl || !settings.clientId) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Clinic CRM</CardTitle>
+          <CardDescription>
+            No clinic CRM is connected to this workspace yet. Ask your platform administrator to connect it.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  const { baseUrl, clientId } = settings;
+
+  function update(next: { isEnabled: boolean; notifyOnMessages: boolean }) {
+    // A null secret keeps the one already saved.
+    save.mutate({ baseUrl, clientId, clientSecret: null, ...next });
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+        <div className="space-y-1.5">
+          <CardTitle>Clinic CRM</CardTitle>
+          <CardDescription>The connection is already set up. Switch it on or off here.</CardDescription>
+        </div>
+        <StatusBadge settings={settings} />
+      </CardHeader>
+
+      <CardContent className="space-y-5">
+        <div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="crm-enabled">Clinic CRM connection</Label>
+            <p className="text-sm text-muted-foreground">
+              Off keeps everything saved but stops all contact with the clinic&apos;s CRM.
+            </p>
+          </div>
+          <Switch
+            id="crm-enabled"
+            checked={settings.isEnabled}
+            disabled={save.isPending}
+            onCheckedChange={(isEnabled) => update({ isEnabled, notifyOnMessages: settings.notifyOnMessages })}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
+          <div className="space-y-0.5">
+            <Label
+              htmlFor="crm-notify-messages"
+              className={settings.isEnabled ? undefined : "text-muted-foreground"}
+            >
+              Notify the CRM about new messages
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              Tells the clinic&apos;s CRM when a customer writes in with a real message, such as a reply to a
+              bulk send. STOP, reactions, stickers and a plain &ldquo;ok&rdquo; are not sent.
+            </p>
+          </div>
+          <Switch
+            id="crm-notify-messages"
+            checked={settings.isEnabled && settings.notifyOnMessages}
+            disabled={!settings.isEnabled || save.isPending}
+            onCheckedChange={(notifyOnMessages) => update({ isEnabled: settings.isEnabled, notifyOnMessages })}
+          />
+        </div>
+
+        {settings.lastSuccessAt || settings.lastError ? (
+          <div className="space-y-1 text-sm">
+            {settings.lastSuccessAt ? (
+              <p className="text-muted-foreground">Last worked {formatWhen(settings.lastSuccessAt)}.</p>
+            ) : null}
+            {settings.lastError ? (
+              <p className="text-destructive">
+                {settings.lastError} ({formatWhen(settings.lastErrorAt)})
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
 function formatWhen(iso: string | null) {
   return iso ? format(new Date(iso), "d MMM yyyy, HH:mm") : null;
 }

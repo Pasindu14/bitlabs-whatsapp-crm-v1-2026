@@ -17,6 +17,7 @@ import {
   Package,
   PieChart,
   Plug,
+  Settings,
   Smartphone,
   UserCog,
   Users,
@@ -41,7 +42,7 @@ type NavItem = {
   icon: LucideIcon;
   roles?: string[];
   /** Only shown when the company's plan includes this feature (plan 005). */
-  feature?: "chatbot" | "calendar";
+  feature?: "chatbot" | "calendar" | "clinicCrm";
 };
 
 type NavGroup = { label: string; roles: string[]; items: NavItem[] };
@@ -98,6 +99,8 @@ const navConfig: NavGroup[] = [
       { title: "Reports", url: "/analytics", icon: BarChart3 },
       { title: "Team", url: "/team", icon: Users },
       { title: "Connections", url: "/connections", icon: Plug },
+      // Shown only while a setting on the page is switched on for the plan (today: the clinic CRM).
+      { title: "Settings", url: "/settings", icon: Settings, feature: "clinicCrm" },
       { title: "Subscription", url: "/my-subscription", icon: CreditCard },
     ],
   },

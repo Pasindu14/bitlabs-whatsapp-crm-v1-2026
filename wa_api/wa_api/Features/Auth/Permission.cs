@@ -30,6 +30,12 @@ public static class Permission
     /// <summary>Configure appointment types, opening hours and blackouts, and manage bookings.</summary>
     public const string ManageCalendar = "manage_calendar";
 
+    /// <summary>
+    /// The clinic CRM link (Settings page). On a PLAN this is what the superadmin switches on for a company;
+    /// the company admin then toggles the connection and the message notifications.
+    /// </summary>
+    public const string ManageClinicCrm = "manage_clinic_crm";
+
     /// <summary>Every known permission key — used to validate incoming grants.</summary>
     public static readonly FrozenSet<string> All = new[]
     {
@@ -42,6 +48,7 @@ public static class Permission
         ManageUser,
         Analytics,
         ManageCalendar,
+        ManageClinicCrm,
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>True when every key in <paramref name="keys"/> is part of the catalog.</summary>

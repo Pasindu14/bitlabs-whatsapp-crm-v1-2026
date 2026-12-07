@@ -11,6 +11,13 @@ export interface BotAccess {
   chatbot: boolean;
   /** The caller's plan includes the calendar. */
   calendar: boolean;
+  /** The caller's plan includes the clinic CRM link. */
+  clinicCrm: boolean;
 }
 
-export const NO_BOT_ACCESS: BotAccess = { platformEnabled: false, chatbot: false, calendar: false };
+export const NO_BOT_ACCESS: BotAccess = {
+  platformEnabled: false,
+  chatbot: false,
+  calendar: false,
+  clinicCrm: false,
+};

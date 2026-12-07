@@ -1,11 +1,10 @@
 "use client";
 
-import { FileCode2, KeyRound, Plug, Sparkles, type LucideIcon } from "lucide-react";
+import { FileCode2, KeyRound, Sparkles, type LucideIcon } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RuleTable } from "./rule-table";
 import { AiSettingsView } from "./ai-settings-view";
 import { PromptView } from "./prompt-view";
-import { ClinicCrmSettingsView } from "@/features/clinic-crm/components/clinic-crm-settings";
 
 /**
  * The two halves of the chatbot, in the order they run.
@@ -20,8 +19,6 @@ export function BotWorkspace() {
       <TabsList variant="line" className="h-auto w-full justify-start gap-1 border-b pb-0">
         <BotTab value="assistant" icon={Sparkles} label="AI assistant" />
         <BotTab value="rules" icon={KeyRound} label="Keyword rules" />
-        {/* Named for what it is to every business; the clinic CRM is the one integration so far. */}
-        <BotTab value="integrations" icon={Plug} label="Integrations" />
         <BotTab value="prompt" icon={FileCode2} label="What the AI sees" />
       </TabsList>
 
@@ -35,10 +32,6 @@ export function BotWorkspace() {
 
       <TabsContent value="rules">
         <RuleTable />
-      </TabsContent>
-
-      <TabsContent value="integrations">
-        <ClinicCrmSettingsView />
       </TabsContent>
     </Tabs>
   );
