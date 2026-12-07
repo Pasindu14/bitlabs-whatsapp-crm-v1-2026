@@ -21,4 +21,15 @@ public interface IClinicCrmSettingsService
 
     /// <summary>Sets which clinic treatment each listed service books as.</summary>
     Task<ClinicCrmSettingsResponse> SaveMappingsAsync(SaveClinicCrmMappingsRequest request, CancellationToken ct = default);
+
+    // ── The platform admin's side: the same connection, for a company named explicitly ──
+
+    Task<ClinicCrmSettingsResponse> GetForCompanyAsync(Guid companyId, CancellationToken ct = default);
+
+    Task<ClinicCrmSettingsResponse> SaveConnectionForCompanyAsync(
+        Guid companyId, SaveClinicCrmConnectionRequest request, CancellationToken ct = default);
+
+    Task DeleteConnectionForCompanyAsync(Guid companyId, CancellationToken ct = default);
+
+    Task<ClinicCrmTestResponse> TestForCompanyAsync(Guid companyId, CancellationToken ct = default);
 }

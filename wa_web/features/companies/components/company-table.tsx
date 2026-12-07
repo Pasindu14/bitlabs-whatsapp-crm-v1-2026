@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
@@ -14,6 +14,7 @@ import {
 } from "@/features/companies/store/company-store";
 import { getCompanyColumns } from "./columns";
 import { CompanyDialogs } from "./company-dialogs";
+import { CompanyClinicCrmDialog } from "@/features/clinic-crm/components/company-clinic-crm-dialog";
 
 export function CompanyTable() {
   const openCreate = useCompanyDialogStore((s) => s.openCreate);
@@ -21,9 +22,12 @@ export function CompanyTable() {
   const { open: openActivate } = useActivateCompanyDialog();
   const { open: openDeactivate } = useDeactivateCompanyDialog();
 
+  const [clinicCrm, setClinicCrm] = useState<{ id: string; name: string } | null>(null);
+  const openClinicCrm = useCallback((id: string, name: string) => setClinicCrm({ id, name }), []);
+
   const getColumns = useCallback(
-    () => getCompanyColumns({ openEdit, openActivate, openDeactivate }),
-    [openEdit, openActivate, openDeactivate]
+    () => getCompanyColumns({ openEdit, openActivate, openDeactivate, openClinicCrm }),
+    [openEdit, openActivate, openDeactivate, openClinicCrm]
   );
 
   return (
@@ -57,6 +61,11 @@ export function CompanyTable() {
       />
 
       <CompanyDialogs />
+      <CompanyClinicCrmDialog
+        companyId={clinicCrm?.id ?? null}
+        companyName={clinicCrm?.name ?? ""}
+        onClose={() => setClinicCrm(null)}
+      />
     </>
   );
 }

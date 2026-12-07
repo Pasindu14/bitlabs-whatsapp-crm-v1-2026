@@ -52,6 +52,40 @@ export const ClinicCrmService = {
     });
   },
 
+  // ── Platform admin: the same connection for one company, named in the route ──────────────────
+
+  async getForCompany(companyId: string): Promise<ClinicCrmSettings> {
+    return executeService({ context: "ClinicCrmService", method: "getForCompany" }, async () => {
+      const res = await client.get<ApiSuccessBody<ClinicCrmSettings>>(`/api/v1/companies/${companyId}/clinic-crm`);
+      return res.data.data;
+    });
+  },
+
+  async saveForCompany(companyId: string, input: SaveConnectionPayload): Promise<ClinicCrmSettings> {
+    return executeService({ context: "ClinicCrmService", method: "saveForCompany" }, async () => {
+      const res = await client.put<ApiSuccessBody<ClinicCrmSettings>>(
+        `/api/v1/companies/${companyId}/clinic-crm`,
+        input
+      );
+      return res.data.data;
+    });
+  },
+
+  async testForCompany(companyId: string): Promise<ClinicCrmTestResult> {
+    return executeService({ context: "ClinicCrmService", method: "testForCompany" }, async () => {
+      const res = await client.post<ApiSuccessBody<ClinicCrmTestResult>>(
+        `/api/v1/companies/${companyId}/clinic-crm/test`
+      );
+      return res.data.data;
+    });
+  },
+
+  async removeForCompany(companyId: string): Promise<void> {
+    return executeService({ context: "ClinicCrmService", method: "removeForCompany" }, async () => {
+      await client.delete(`/api/v1/companies/${companyId}/clinic-crm`);
+    });
+  },
+
   async saveMappings(input: SaveClinicCrmMappingsInput): Promise<ClinicCrmSettings> {
     return executeService({ context: "ClinicCrmService", method: "saveMappings" }, async () => {
       const res = await client.put<ApiSuccessBody<ClinicCrmSettings>>("/api/v1/clinic-crm/mappings", input);

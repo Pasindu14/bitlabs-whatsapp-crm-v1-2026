@@ -14,16 +14,19 @@ public sealed class ClinicCrmSettingsService(
     ITenantContext tenant,
     IClinicCrmClient client) : IClinicCrmSettingsService
 {
-    public async Task<ClinicCrmSettingsResponse> GetAsync(CancellationToken ct = default)
-    {
-        RequireCompanyId();
-        return await BuildAsync(await LoadAsync(tracked: false, ct), ct);
-    }
+    public Task<ClinicCrmSettingsResponse> GetAsync(CancellationToken ct = default) =>
+        GetForCompanyAsync(RequireCompanyId(), ct);
 
-    public async Task<ClinicCrmSettingsResponse> SaveConnectionAsync(
-        SaveClinicCrmConnectionRequest request, CancellationToken ct = default)
+    public async Task<ClinicCrmSettingsResponse> GetForCompanyAsync(Guid companyId, CancellationToken ct = default) =>
+        await BuildAsync(companyId, await LoadAsync(companyId, tracked: false, ct), ct);
+
+    public Task<ClinicCrmSettingsResponse> SaveConnectionAsync(
+        SaveClinicCrmConnectionRequest request, CancellationToken ct = default) =>
+        SaveConnectionForCompanyAsync(RequireCompanyId(), request, ct);
+
+    public async Task<ClinicCrmSettingsResponse> SaveConnectionForCompanyAsync(
+        Guid companyId, SaveClinicCrmConnectionRequest request, CancellationToken ct = default)
     {
-        var companyId = RequireCompanyId();
 
         var baseUrl = request.BaseUrl.Trim().TrimEnd('/');
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri)
@@ -34,7 +37,7 @@ public sealed class ClinicCrmSettingsService(
         var clientId = request.ClientId.Trim();
         var secret = request.ClientSecret?.Trim();
 
-        var connection = await LoadAsync(tracked: true, ct);
+        var connection = await LoadAsync(companyId, tracked: true, ct);
         if (connection is null)
         {
             if (string.IsNullOrEmpty(secret))
@@ -63,14 +66,15 @@ public sealed class ClinicCrmSettingsService(
         }
 
         await db.SaveChangesAsync(ct);
-        return await BuildAsync(connection, ct);
+        return await BuildAsync(companyId, connection, ct);
     }
 
-    public async Task DeleteConnectionAsync(CancellationToken ct = default)
-    {
-        RequireCompanyId();
+    public Task DeleteConnectionAsync(CancellationToken ct = default) =>
+        DeleteConnectionForCompanyAsync(RequireCompanyId(), ct);
 
-        var connection = await LoadAsync(tracked: true, ct);
+    public async Task DeleteConnectionForCompanyAsync(Guid companyId, CancellationToken ct = default)
+    {
+        var connection = await LoadAsync(companyId, tracked: true, ct);
         if (connection is null) return;   // idempotent
 
         // Soft-deleted with the secret wiped: nothing left that could still call the clinic.
@@ -80,11 +84,12 @@ public sealed class ClinicCrmSettingsService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<ClinicCrmTestResponse> TestAsync(CancellationToken ct = default)
-    {
-        RequireCompanyId();
+    public Task<ClinicCrmTestResponse> TestAsync(CancellationToken ct = default) =>
+        TestForCompanyAsync(RequireCompanyId(), ct);
 
-        var connection = await LoadAsync(tracked: true, ct)
+    public async Task<ClinicCrmTestResponse> TestForCompanyAsync(Guid companyId, CancellationToken ct = default)
+    {
+        var connection = await LoadAsync(companyId, tracked: true, ct)
             ?? throw new BusinessRuleException("CLINIC_CRM_NOT_CONFIGURED", "Save the connection details first.");
 
         var endpoint = ToEndpoint(connection);
@@ -102,9 +107,9 @@ public sealed class ClinicCrmSettingsService(
 
     public async Task<IReadOnlyList<ClinicCrmTreatmentResponse>> GetTreatmentsAsync(CancellationToken ct = default)
     {
-        RequireCompanyId();
+        var companyId = RequireCompanyId();
 
-        var connection = await LoadAsync(tracked: false, ct)
+        var connection = await LoadAsync(companyId, tracked: false, ct)
             ?? throw new BusinessRuleException("CLINIC_CRM_NOT_CONFIGURED", "Save the connection details first.");
 
         var result = await client.GetTreatmentsAsync(ToEndpoint(connection), ct);
@@ -118,7 +123,7 @@ public sealed class ClinicCrmSettingsService(
     public async Task<ClinicCrmSettingsResponse> SaveMappingsAsync(
         SaveClinicCrmMappingsRequest request, CancellationToken ct = default)
     {
-        RequireCompanyId();
+        var companyId = RequireCompanyId();
 
         var ids = request.Items.Select(i => i.AppointmentTypeId).ToHashSet();
 
@@ -131,7 +136,7 @@ public sealed class ClinicCrmSettingsService(
             types.First(t => t.Id == item.AppointmentTypeId).ExternalTreatmentId = item.ExternalTreatmentId;
 
         await db.SaveChangesAsync(ct);
-        return await BuildAsync(await LoadAsync(tracked: false, ct), ct);
+        return await BuildAsync(companyId, await LoadAsync(companyId, tracked: false, ct), ct);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -140,17 +145,20 @@ public sealed class ClinicCrmSettingsService(
         tenant.CompanyId ?? throw new BusinessRuleException("TENANT_REQUIRED",
             "This endpoint must be called by a company user.");
 
-    private async Task<ClinicCrmConnection?> LoadAsync(bool tracked, CancellationToken ct)
+    // The company is always explicit: a SuperAdmin request has no tenant, so the query filter alone would
+    // match every company's connection.
+    private async Task<ClinicCrmConnection?> LoadAsync(Guid companyId, bool tracked, CancellationToken ct)
     {
-        var query = db.ClinicCrmConnections.Where(c => c.IsActive);
+        var query = db.ClinicCrmConnections.Where(c => c.CompanyId == companyId && c.IsActive);
         if (!tracked) query = query.AsNoTracking();
         return await query.FirstOrDefaultAsync(ct);
     }
 
-    private async Task<ClinicCrmSettingsResponse> BuildAsync(ClinicCrmConnection? connection, CancellationToken ct)
+    private async Task<ClinicCrmSettingsResponse> BuildAsync(
+        Guid companyId, ClinicCrmConnection? connection, CancellationToken ct)
     {
         var services = await db.AppointmentTypes.AsNoTracking()
-            .Where(t => t.IsActive)
+            .Where(t => t.CompanyId == companyId && t.IsActive)
             .OrderBy(t => t.Name)
             .Select(t => new ClinicCrmServiceMappingResponse(t.Id, t.Name, t.IsEnabled, t.ExternalTreatmentId))
             .ToListAsync(ct);

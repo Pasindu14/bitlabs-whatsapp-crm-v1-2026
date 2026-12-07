@@ -24,10 +24,11 @@ export interface CompanyColumnActions {
   openEdit: (id: string) => void;
   openActivate: (id: string) => void;
   openDeactivate: (id: string) => void;
+  openClinicCrm: (id: string, name: string) => void;
 }
 
 export function getCompanyColumns(actions: CompanyColumnActions): ColumnDef<Company>[] {
-  const { openEdit, openActivate, openDeactivate } = actions;
+  const { openEdit, openActivate, openDeactivate, openClinicCrm } = actions;
 
   return [
     {
@@ -100,8 +101,9 @@ export function getCompanyColumns(actions: CompanyColumnActions): ColumnDef<Comp
                 <span className="sr-only">Open actions</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem onClick={() => openEdit(c.id)}>Edit</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => openClinicCrm(c.id, c.name)}>Clinic CRM…</DropdownMenuItem>
               <DropdownMenuSeparator />
               {c.isActive ? (
                 <DropdownMenuItem variant="destructive" onClick={() => openDeactivate(c.id)}>

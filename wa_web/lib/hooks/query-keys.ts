@@ -238,6 +238,8 @@ export const queryKeys = {
     all: ['clinic-crm'] as const,
     settings: () => [...queryKeys.clinicCrm.all, 'settings'] as const,
     treatments: () => [...queryKeys.clinicCrm.all, 'treatments'] as const,
+    // SuperAdmin: one company's connection.
+    company: (companyId: string) => [...queryKeys.clinicCrm.all, 'company', companyId] as const,
   },
 
   // Calendar (CompanyAdmin — bookable services, opening hours, availability, bookings)
