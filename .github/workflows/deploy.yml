@@ -1,0 +1,31 @@
+# Deploy Growchat (API + web) to the Contabo VPS on every push to main.
+# The SSH key is locked on the server to `flock … /opt/growchat/deploy.sh` (authorized_keys forced command),
+# so this job can trigger a deploy and nothing else. deploy.sh exits non-zero if the stack ends unhealthy.
+# NOTE: prod does not auto-migrate — apply a migration's SQL before pushing the code that needs it.
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits rather than cancelling one mid-build.
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_DEPLOY_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        # The server ignores the command and runs deploy.sh (forced command).
+        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 root@213.136.74.159 deploy
