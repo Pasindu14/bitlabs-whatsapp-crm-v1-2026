@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
@@ -27,6 +27,15 @@ import {
   type CreateCampaignInput,
 } from "@/features/campaigns/schema/campaign-schema";
 import type { Campaign } from "@/features/campaigns/types";
+import { CampaignVariableMapping } from "@/features/campaigns/components/campaign-variable-mapping";
+import {
+  defaultMapping,
+  parseMapping,
+  serializeMapping,
+  templateSlots,
+  unfilledSlots,
+  type VariableMapping,
+} from "@/features/campaigns/lib/variable-mapping";
 
 interface CampaignFormProps {
   mode: "create" | "edit";
@@ -67,6 +76,7 @@ export function CampaignForm({
     watch,
     setValue,
     setError,
+    clearErrors,
     formState: { errors },
   } = useForm<CreateCampaignInput>({
     resolver: zodResolver(mode === "create" ? createCampaignSchema : updateCampaignSchema),
@@ -90,6 +100,10 @@ export function CampaignForm({
   });
 
   const scheduleType = watch("scheduleType");
+  const templateId = watch("templateId");
+  const [mapping, setMapping] = useState<VariableMapping>(() =>
+    parseMapping(defaultValues?.variableMapping)
+  );
   const selectedListIds = watch("contactListIds") ?? [];
   const selectedContactIds = watch("contactIds") ?? [];
 
@@ -139,6 +153,32 @@ export function CampaignForm({
     enabled: targetMode === "contacts",
   });
 
+  // Which {{n}} the chosen template needs. {{1}} defaults to the contact's name; a stored choice wins.
+  const selectedTemplate = templatesData?.find((t) => t.id === templateId);
+  const slots = useMemo(() => templateSlots(selectedTemplate?.components), [selectedTemplate]);
+  const effectiveMapping = useMemo(
+    () => ({ ...defaultMapping(slots), ...mapping }),
+    [slots, mapping]
+  );
+
+  const handleMappingChange = (next: VariableMapping) => {
+    setMapping(next);
+    clearErrors("variableMapping");
+  };
+
+  // Meta rejects a send whose parameter count doesn't match the template (error 132000), so every
+  // variable must have a value before the campaign is saved.
+  const submit = handleSubmit((data) => {
+    const missing = unfilledSlots(effectiveMapping, slots);
+    if (missing.length > 0) {
+      setError("variableMapping", {
+        message: `Choose a value for ${missing.join(", ")}`,
+      });
+      return;
+    }
+    onSubmit({ ...data, variableMapping: serializeMapping(effectiveMapping, slots) });
+  });
+
   useEffect(() => {
     if (fieldErrors) {
       for (const [field, message] of Object.entries(fieldErrors)) {
@@ -171,7 +211,7 @@ export function CampaignForm({
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={submit} className="space-y-5">
       {/* Name */}
       <div className="space-y-2">
         <Label htmlFor="name">Campaign name</Label>
@@ -186,7 +226,15 @@ export function CampaignForm({
           control={control}
           name="templateId"
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
+            <Select
+              value={field.value}
+              onValueChange={(v) => {
+                field.onChange(v);
+                // A different template has different variables: start its mapping fresh.
+                setMapping({});
+                clearErrors("variableMapping");
+              }}
+            >
               <SelectTrigger className="w-full" disabled={templatesLoading}>
                 <SelectValue
                   placeholder={
@@ -228,6 +276,14 @@ export function CampaignForm({
           <p className="text-xs text-destructive">{errors.templateId.message}</p>
         )}
       </div>
+
+      <CampaignVariableMapping
+        slots={slots}
+        value={effectiveMapping}
+        onChange={handleMappingChange}
+        bodyText={selectedTemplate?.components?.body?.text}
+        error={errors.variableMapping?.message}
+      />
 
       {/* Target mode toggle */}
       <div className="space-y-3">

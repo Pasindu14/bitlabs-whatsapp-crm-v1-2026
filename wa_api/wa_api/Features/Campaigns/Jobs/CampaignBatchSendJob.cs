@@ -209,7 +209,8 @@ public class CampaignBatchSendJob(
             return;
         }
 
-        var resolvedMapping = ResolveMapping(campaign.VariableMapping);
+        var resolvedMapping = CampaignVariables.ParseMapping(campaign.VariableMapping);
+        var templateComponents = campaign.Template.Components;
 
         // Idempotency guard: of THIS batch's contacts, which already have a message in this campaign
         // (from a prior, possibly interrupted, run). A recipient here was sent before — never send again.
@@ -339,6 +340,20 @@ public class CampaignBatchSendJob(
                 continue;
             }
 
+            // Every {{n}} the template has must get a value, or Meta refuses the send (132000). Fail locally
+            // before taking a permit, for the same reason as the media check above.
+            var fill = CampaignVariables.Resolve(templateComponents, resolvedMapping, recipient.Contact);
+            if (!fill.CanSend)
+            {
+                logger.LogWarning(
+                    "Campaign {CampaignId}: recipient {ContactId} not sent — {Problem}.",
+                    campaignId, recipient.ContactId, fill.Problem);
+                recipient.Status = RecipientStatus.Failed;
+                recipient.ErrorCode = CampaignVariables.MissingErrorCode;
+                continue;
+            }
+            var resolvedVars = fill.Values;
+
             // ── Acquire a send permit (graceful: brief wait, else reschedule the whole batch) ──
             // Per-second pacing + the number's daily unique-recipient tier cap.
             var permit = await rateLimiter.TryAcquireAsync(waba.PhoneNumberId, recipient.ContactId, tierLimit, ct);
@@ -414,7 +429,6 @@ public class CampaignBatchSendJob(
             var sendSucceeded = false;
             try
             {
-                var resolvedVars = BuildResolvedVariables(resolvedMapping, recipient.Contact);
                 var (externalId, errorCode, retryAfter) = await SendTemplateMessageAsync(
                     waba.PhoneNumberId, waba.EncryptedAccessToken,
                     recipient.Contact.Phone,
@@ -790,44 +804,6 @@ public class CampaignBatchSendJob(
     {
         var now = DateTime.UtcNow;
         return now.Date.AddDays(1).AddMinutes(5) - now;
-    }
-
-    /// <summary>Parse VariableMapping JSON into a flat dictionary: "body_1" → "Name", etc.</summary>
-    private static Dictionary<string, string> ResolveMapping(string variableMappingJson)
-    {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            using var doc = JsonDocument.Parse(variableMappingJson);
-            foreach (var section in doc.RootElement.EnumerateObject())
-            {
-                foreach (var kv in section.Value.EnumerateObject())
-                    result[$"{section.Name}_{kv.Name}"] = kv.Value.GetString() ?? string.Empty;
-            }
-        }
-        catch { /* malformed mapping — return empty, will send without variables */ }
-        return result;
-    }
-
-    /// <summary>
-    /// Resolve contact attribute values from the mapping.
-    /// Supports: "Name", "Phone", and "attributes.{key}" dot-paths.
-    /// </summary>
-    private static Dictionary<string, string> BuildResolvedVariables(
-        Dictionary<string, string> mapping, Features.Contacts.Entities.Contact contact)
-    {
-        var result = new Dictionary<string, string>();
-        foreach (var (key, attrPath) in mapping)
-        {
-            var value = attrPath switch
-            {
-                "Name" => contact.Name,
-                "Phone" => contact.Phone,
-                _ => string.Empty
-            };
-            result[key] = value;
-        }
-        return result;
     }
 
     /// <summary>Build a plain-text preview of the message body for the Message.Body column.</summary>

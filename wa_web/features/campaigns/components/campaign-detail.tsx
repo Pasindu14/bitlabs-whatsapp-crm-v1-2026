@@ -63,6 +63,7 @@ const ERROR_LABELS: Record<string, string> = {
   JOB_ERROR: "Internal error",
   CAMPAIGN_FAILED: "Campaign failed",
   HEADER_MEDIA_MISSING: "Template media missing",
+  VARIABLE_MISSING: "Template variable has no value",
   QUOTA_EXCEEDED: "Not sent — message quota reached",
   // Meta Cloud API codes
   "131049": "Not delivered — WhatsApp frequency cap",
@@ -75,6 +76,7 @@ const ERROR_LABELS: Record<string, string> = {
   "131056": "Rate limited to this number — will retry",
   "131064": "Blocked — template category violations",
   "132015": "Template paused for low quality",
+  "132000": "Template variables don't match",
 };
 
 // Plain-language explanation shown in the info popover, so a non-technical user understands what
@@ -92,6 +94,12 @@ const ERROR_DETAILS: Record<string, ErrorDetail> = {
       "WhatsApp paused this template because recipients reported or blocked it too often. While it is paused it cannot be sent.",
     action:
       "WhatsApp unpauses it after a few hours, but repeated pauses disable it for good. Send it only to contacts who expect it, or create a new template with clearer wording.",
+  },
+  "132000": {
+    meaning:
+      "The template has variables like {{1}}, but the send didn't include a value for each of them, so WhatsApp rejected it. You were not charged.",
+    action:
+      "Edit or duplicate the campaign, choose a value for every template variable, then send again.",
   },
   "131049": {
     meaning:
@@ -169,6 +177,11 @@ const ERROR_DETAILS: Record<string, ErrorDetail> = {
     meaning:
       "The template's header image/video/document couldn't be attached at send time, so the message failed.",
     action: "Re-upload the header media on the template, then resend.",
+  },
+  VARIABLE_MISSING: {
+    meaning:
+      "A template variable had no value for this contact (for example a blank field), so the message wasn't sent. You were not charged.",
+    action: "Choose a value for every variable in the campaign, then resend.",
   },
   SEND_FAILED: {
     meaning:

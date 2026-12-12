@@ -75,7 +75,7 @@ public class CampaignService(
 
     public async Task<CampaignResponse> CreateAsync(CreateCampaignRequest request, CancellationToken ct = default)
     {
-        await ValidateTargetsAsync(request.TemplateId, request.ContactListIds, request.ContactIds, ct);
+        await ValidateTargetsAsync(request.TemplateId, request.ContactListIds, request.ContactIds, request.VariableMapping, ct);
         ValidateSchedule(request.ScheduleType, request.ScheduledAt, request.RecurrenceCron, tenant.CompanyId);
 
         // No quota check on a Draft: nothing is sent yet. Launch requires ≥1 message of balance
@@ -110,7 +110,7 @@ public class CampaignService(
             throw new BusinessRuleException("CAMPAIGN_NOT_EDITABLE",
                 "Only Draft campaigns can be edited.");
 
-        await ValidateTargetsAsync(request.TemplateId, request.ContactListIds, request.ContactIds, ct);
+        await ValidateTargetsAsync(request.TemplateId, request.ContactListIds, request.ContactIds, request.VariableMapping, ct);
         ValidateSchedule(request.ScheduleType, request.ScheduledAt, request.RecurrenceCron, campaign.CompanyId);
 
         campaign.Name = request.Name;
@@ -481,10 +481,20 @@ public class CampaignService(
         Guid templateId,
         List<Guid>? contactListIds,
         List<Guid>? contactIds,
+        string? variableMapping,
         CancellationToken ct)
     {
-        var templateExists = await db.Templates.AnyAsync(t => t.Id == templateId, ct);
-        if (!templateExists) throw new NotFoundException("Template", templateId);
+        var components = await db.Templates.AsNoTracking()
+            .Where(t => t.Id == templateId)
+            .Select(t => new { t.Components })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Template", templateId);
+
+        // Refuse here rather than let every recipient fail at send time with Meta error 132000.
+        var unfilled = CampaignVariables.Unfilled(components.Components, CampaignVariables.ParseMapping(variableMapping));
+        if (unfilled.Count > 0)
+            throw new BusinessRuleException("CAMPAIGN_VARIABLES_UNMAPPED",
+                $"Choose a value for every template variable: {string.Join(", ", unfilled)}.");
 
         if (contactListIds is { Count: > 0 })
         {
