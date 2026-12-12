@@ -9,6 +9,6 @@ export default async function InboxPage() {
     redirect("/unauthorized");
   }
 
-  // API_URL is a server-only env var; pass it to the client inbox so SignalR can reach the hub.
-  return <Inbox apiUrl={env.API_URL} />;
+  // The browser can't use the server's internal API address, so pass the public one for the SignalR hub.
+  return <Inbox apiUrl={env.PUBLIC_API_URL} />;
 }

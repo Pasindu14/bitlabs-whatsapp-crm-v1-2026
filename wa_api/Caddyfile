@@ -7,3 +7,12 @@ growchatapi.croissance-digital.com {
     }
     reverse_proxy api:8080
 }
+
+growchatapp.croissance-digital.com {
+    log {
+        output stdout
+        format json
+    }
+    encode zstd gzip
+    reverse_proxy web:3000
+}

@@ -27,9 +27,13 @@ public class AuthController(IAuthService authService) : ControllerBase
     }
 
     /// <summary>POST /api/v1/auth/refresh → exchange refresh token for new access + refresh tokens.</summary>
+    /// <remarks>
+    /// Not rate-limited: the token is 64 random bytes, so it can't be brute-forced. Every refresh arrives
+    /// from the web app's server (shared Vercel IPs), so limiting it let session refreshes use up the
+    /// per-IP budget and block real sign-ins with 429.
+    /// </remarks>
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken ct)
     {
         var result = await authService.RefreshAsync(request.RefreshToken, ct);

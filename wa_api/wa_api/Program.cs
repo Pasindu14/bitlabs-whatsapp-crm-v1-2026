@@ -185,7 +185,8 @@ try
     // ── Rate limiting (H8) ─────────────────────────────────────────────────
     // Brute-force / password-spray protection on the anonymous auth endpoints. Sliding window per client IP
     // (accurate now that ForwardedHeaders restores the real IP behind Caddy). Rejections return 429. Applied
-    // to /auth/login and /auth/refresh via [EnableRateLimiting("auth")].
+    // to /auth/login via [EnableRateLimiting("auth")]. Note: logins are proxied by the web app's server, so the
+    // "client IP" is a shared Vercel egress IP — keep /auth/refresh out of this bucket (see AuthController).
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

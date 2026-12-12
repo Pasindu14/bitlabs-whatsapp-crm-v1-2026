@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import authConfig from "./auth.config";
 import Credentials from "next-auth/providers/credentials";
 import axios from "axios";
@@ -14,6 +14,75 @@ const apiClient = axios.create({
 
 // How many seconds before expiry to proactively refresh the access token
 const REFRESH_BUFFER_SECONDS = 60;
+
+// Sign-in failures that are NOT a wrong password. The `code` reaches the login form via signIn()'s result,
+// so it can tell the user to wait or retry instead of blaming their password.
+class RateLimitedSignin extends CredentialsSignin {
+  code = "rate_limited";
+}
+class ServiceUnavailableSignin extends CredentialsSignin {
+  code = "unavailable";
+}
+
+// The API rate-limits sign-ins per client IP, but it's THIS server that calls it, so without help every
+// user would share our IP and one bucket. Pass the browser's IP on (Caddy sets X-Forwarded-For in front of
+// us and drops any value the browser sent). The API trusts it only on the internal Docker network; through
+// the public Caddy it's replaced, so it can't be spoofed from outside.
+function clientIpHeader(request: Request | undefined): Record<string, string> {
+  const ip = request?.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return ip ? { "X-Forwarded-For": ip } : {};
+}
+
+type RefreshedTokens = {
+  accessToken: string;
+  accessTokenExpiry: number;
+  refreshToken: string;
+  refreshTokenExpiry: number;
+};
+
+// The API rotates refresh tokens: each one works once. Several server renders can hit an expired access
+// token at the same moment, and a render that can't write cookies loses the rotated token, so the old one
+// gets sent again. Share one in-flight refresh per token, and remember its result briefly, so those
+// callers reuse it instead of replaying a spent token (401) and ending the session.
+const REFRESH_RESULT_TTL_MS = 2 * 60 * 1000;
+const refreshInFlight = new Map<string, Promise<RefreshedTokens>>();
+
+function refreshTokens(refreshToken: string): Promise<RefreshedTokens> {
+  const existing = refreshInFlight.get(refreshToken);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    // POST /api/v1/auth/refresh → new access token + rotated refresh token
+    const response = await apiClient.post(
+      `${env.API_URL}/api/v1/auth/refresh`,
+      { refreshToken },
+      { headers: { "Content-Type": "application/json" } },
+    );
+
+    if (!response.data?.success || !response.data?.data) {
+      throw new Error("Unexpected response shape from /auth/refresh");
+    }
+
+    const data = response.data.data;
+    return {
+      accessToken: data.accessToken,
+      accessTokenExpiry: data.expiresAt
+        ? new Date(data.expiresAt).getTime()
+        : Date.now() + 8 * 60 * 60 * 1000,
+      refreshToken: data.refreshToken,
+      refreshTokenExpiry: data.refreshTokenExpiresAt
+        ? new Date(data.refreshTokenExpiresAt).getTime()
+        : Date.now() + 30 * 24 * 60 * 60 * 1000,
+    };
+  })();
+
+  refreshInFlight.set(refreshToken, promise);
+  promise.then(
+    () => setTimeout(() => refreshInFlight.delete(refreshToken), REFRESH_RESULT_TTL_MS),
+    () => refreshInFlight.delete(refreshToken),
+  );
+  return promise;
+}
 
 declare module "next-auth" {
   interface User {
@@ -61,7 +130,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         try {
           if (!credentials?.email || !credentials?.password) return null;
 
@@ -73,7 +142,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           const response = await apiClient.post(
             `${env.API_URL}/api/v1/auth/login`,
             { email, password },
-            { headers: { "Content-Type": "application/json" } },
+            { headers: { "Content-Type": "application/json", ...clientIpHeader(request) } },
           );
 
           if (!response.data?.success || !response.data?.data) {
@@ -106,8 +175,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           };
         } catch (error) {
           console.error("Auth error:", error);
-          if (axios.isAxiosError(error) && error.response?.data) {
-            console.error("API Error Response:", JSON.stringify(error.response.data, null, 2));
+          if (axios.isAxiosError(error)) {
+            if (error.response?.data) {
+              console.error("API Error Response:", JSON.stringify(error.response.data, null, 2));
+            }
+            const status = error.response?.status;
+            // 401 = wrong email/password. Anything else is not the user's fault — say so.
+            if (status === 429) throw new RateLimitedSignin();
+            if (status === undefined || status >= 500) throw new ServiceUnavailableSignin();
           }
           return null;
         }
@@ -133,6 +208,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         return token;
       }
 
+      // A refresh already failed for good. Don't retry on every request — that flooded the API with
+      // spent tokens. SessionGuard signs the user out.
+      if (token.error === "RefreshAccessTokenError") return token;
+
       // Access token still valid — nothing to do.
       const expiresAt = token.accessTokenExpiry as number | undefined;
       const isExpired = !expiresAt || Date.now() >= expiresAt - REFRESH_BUFFER_SECONDS * 1000;
@@ -146,36 +225,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       }
 
       try {
-        // POST /api/v1/auth/refresh → new access token + rotated refresh token
-        const response = await apiClient.post(
-          `${env.API_URL}/api/v1/auth/refresh`,
-          { refreshToken: storedRefreshToken },
-          { headers: { "Content-Type": "application/json" } },
-        );
-
-        if (!response.data?.success || !response.data?.data) {
-          throw new Error("Unexpected response shape from /auth/refresh");
-        }
-
-        const data = response.data.data;
-
-        token.accessToken = data.accessToken;
-        token.accessTokenExpiry = data.expiresAt
-          ? new Date(data.expiresAt).getTime()
-          : Date.now() + 8 * 60 * 60 * 1000;
-        token.refreshToken = data.refreshToken;
-        token.refreshTokenExpiry = data.refreshTokenExpiresAt
-          ? new Date(data.refreshTokenExpiresAt).getTime()
-          : Date.now() + 30 * 24 * 60 * 60 * 1000;
+        const refreshed = await refreshTokens(storedRefreshToken);
+        token.accessToken = refreshed.accessToken;
+        token.accessTokenExpiry = refreshed.accessTokenExpiry;
+        token.refreshToken = refreshed.refreshToken;
+        token.refreshTokenExpiry = refreshed.refreshTokenExpiry;
         token.error = undefined;
 
         if (process.env.NODE_ENV === "development") {
           console.log("Access token refreshed successfully");
         }
       } catch (error) {
-        // Refresh token is expired or revoked — force re-login via SessionGuard.
-        console.error("Token refresh failed:", error);
-        token.error = "RefreshAccessTokenError";
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+        console.error("Token refresh failed:", status ?? error);
+        // Only a rejected token (401) is final → re-login via SessionGuard. A network blip, 429 or 5xx
+        // keeps the session; the next request tries again.
+        if (status === 401) token.error = "RefreshAccessTokenError";
       }
 
       return token;

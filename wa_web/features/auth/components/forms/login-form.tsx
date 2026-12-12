@@ -46,7 +46,14 @@ export function LoginForm({
       })
 
       if (result?.error) {
-        setError("That email and password don't match. Check both and try again.")
+        // `code` comes from the CredentialsSignin subclasses in auth.ts.
+        setError(
+          result.code === "rate_limited"
+            ? "Too many sign-in attempts. Wait a minute and try again."
+            : result.code === "unavailable"
+              ? "Growchat couldn't be reached. Try again in a moment."
+              : "That email and password don't match. Check both and try again."
+        )
       } else {
         router.push("/dashboard")
         router.refresh()

@@ -57,6 +57,23 @@ services:
       retries: 3
       start_period: 40s
 
+  # Growchat web (Next.js), moved off Vercel. Served by Caddy at growchatapp.croissance-digital.com.
+  # It reaches the API over this Docker network (API_URL=http://api:8080) — no TLS hop, and it can pass the
+  # browser's IP on so the API's per-IP sign-in limit stays per user. Secrets in ../wa_web/.env (gitignored).
+  # 127.0.0.1:3000 only: never public except through Caddy (Caddy sets the X-Forwarded-For it trusts).
+  web:
+    build:
+      context: ../wa_web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: ../wa_web/.env
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
   # Watches every container that defines a healthcheck and restarts any that goes unhealthy.
   # This closes the "hung but alive" gap that restart:unless-stopped alone cannot cover.
   autoheal:

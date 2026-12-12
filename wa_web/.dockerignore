@@ -1,0 +1,10 @@
+node_modules
+.next
+.env*
+.vercel
+e2e
+playwright-report
+test-results
+*.tsbuildinfo
+Dockerfile
+.dockerignore
