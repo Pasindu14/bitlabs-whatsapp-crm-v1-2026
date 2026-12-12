@@ -79,9 +79,12 @@ public sealed class EmbeddedSignupService(
             ? null
             : await db.WabaConnections.IgnoreQueryFilters().FirstOrDefaultAsync(w => w.Id == owner.Id, ct);
 
-        // 4. Register with Cloud API. Coexistence numbers are already registered by the Business app.
+        // 4. Register with Cloud API — unless it already is: coexistence numbers (registered by the Business app)
+        //    and numbers already on Cloud API (e.g. connected manually before). Re-registering one of those with a
+        //    new PIN fails with a two-step-verification mismatch (133005) and gains nothing.
+        var alreadyOnCloudApi = string.Equals(info.PlatformType, "CLOUD_API", StringComparison.OrdinalIgnoreCase);
         string? pin = null;
-        if (!isCoexistence)
+        if (!isCoexistence && !alreadyOnCloudApi)
         {
             pin = conn?.RegistrationPin is { Length: 6 } existingPin
                 ? existingPin

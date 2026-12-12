@@ -32,6 +32,7 @@ public class EmbeddedSignupServiceTests
     private sealed class FakeMeta : IEmbeddedSignupClient
     {
         public bool OnBizApp { get; init; }
+        public string PlatformType { get; init; } = "NOT_APPLICABLE";
         public bool FailExchange { get; init; }
         public List<string> Calls { get; } = [];
         public string? RegisteredPin { get; private set; }
@@ -47,7 +48,7 @@ public class EmbeddedSignupServiceTests
         public Task<MetaPhoneNumberInfo> GetPhoneNumberAsync(string phoneNumberId, string token, CancellationToken ct = default)
         {
             Calls.Add("phone");
-            return Task.FromResult(new MetaPhoneNumberInfo("+94 77 123 4567", "Acme", "GREEN", OnBizApp, "CLOUD_API"));
+            return Task.FromResult(new MetaPhoneNumberInfo("+94 77 123 4567", "Acme", "GREEN", OnBizApp, PlatformType));
         }
 
         public Task SubscribeAppAsync(string wabaId, string token, CancellationToken ct = default)
@@ -192,6 +193,22 @@ public class EmbeddedSignupServiceTests
         Assert.Equal("secret", conn.AppSecret);
         Assert.Equal(WabaConnectionStatus.Connected, conn.Status);
         Assert.True(conn.IsActive);
+    }
+
+    [Fact]
+    public async Task Number_already_on_cloud_api_is_not_registered_again()
+    {
+        var companyId = Guid.NewGuid();
+        var h = Build(new Tenant(companyId), new FakeMeta { PlatformType = "CLOUD_API" });
+        h.Db.Companies.Add(new Company { Id = companyId, Name = "Acme", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, IsActive = true });
+        await h.Db.SaveChangesAsync();
+
+        await h.Service.CompleteAsync(Request());
+
+        Assert.DoesNotContain("register", h.Meta.Calls);
+        var conn = await h.Db.WabaConnections.SingleAsync();
+        Assert.False(conn.IsCoexistence);
+        Assert.Equal(WabaConnectionStatus.Connected, conn.Status);
     }
 
     [Fact]

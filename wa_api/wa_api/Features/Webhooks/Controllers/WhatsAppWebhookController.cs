@@ -81,11 +81,13 @@ public sealed class WhatsAppWebhookController(
                     phoneNumberId);
                 return Ok();
             }
-            // A manual connection carries its own Meta app's secret. An Embedded Signup connection has none:
-            // its WABA is shared with our Tech Provider app, so Meta signs with the global Meta:AppSecret.
-            verified = string.IsNullOrWhiteSpace(conn.AppSecret)
-                ? verifier.Verify(rawBody, signature)
-                : verifier.Verify(rawBody, signature, conn.AppSecret);
+            // The connection's own app secret first. A WABA can be subscribed to more than one of OUR apps (e.g. a
+            // number connected manually, then again through Embedded Signup), and each app signs its own copy of
+            // the event — so a signature from any of our apps is genuine. Duplicates die on the wamid dedupe.
+            verified = (!string.IsNullOrWhiteSpace(conn.AppSecret) && verifier.Verify(rawBody, signature, conn.AppSecret))
+                || verifier.Verify(rawBody, signature)
+                || (!string.IsNullOrWhiteSpace(embeddedSignup.Value.AppSecret)
+                    && verifier.Verify(rawBody, signature, embeddedSignup.Value.AppSecret));
         }
         else
         {
