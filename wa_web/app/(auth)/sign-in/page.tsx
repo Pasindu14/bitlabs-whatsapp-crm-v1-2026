@@ -1,8 +1,9 @@
-import { CircleHelp, ShieldCheck } from "lucide-react"
+import { BadgeCheck, CircleHelp, ShieldCheck } from "lucide-react"
 import { LoginForm } from "@/features/auth/components/forms/login-form"
 import { SignInShowcase } from "@/features/auth/components/sign-in-showcase"
 import { BrandMark } from "@/components/brand-mark"
 import { Separator } from "@/components/ui/separator"
+import { Badge } from "@/components/ui/badge"
 
 export default function LoginPage() {
   return (
@@ -45,6 +46,11 @@ export default function LoginPage() {
         </div>
 
         <div className="relative flex flex-col items-center gap-1.5 text-center text-[12px] leading-relaxed text-muted-foreground">
+          {/* Text only, no Meta logo: Meta's brand rules don't allow partners to use it as a badge. */}
+          <Badge variant="outline" className="mb-1 h-auto gap-1.5 border-primary/25 bg-card px-2.5 py-1 text-[12px] font-medium text-primary [&>svg]:size-3.5!">
+            <BadgeCheck data-icon="inline-start" />
+            Approved Meta Tech Provider
+          </Badge>
           <p className="flex items-center justify-center gap-2">
             <ShieldCheck className="size-3.5 shrink-0 text-primary" />
             Messages are sent through Meta&apos;s official WhatsApp Business Platform.
