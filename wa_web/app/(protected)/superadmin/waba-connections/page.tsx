@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageHero } from "@/components/page-hero";
 import { getWabaConnectionsAction } from "@/features/waba-connections/actions/waba-connection-actions";
+import { getEmbeddedSignupConfigAction } from "@/features/connections/actions/connections-actions";
+import { ConnectForCompany } from "@/features/waba-connections/components/connect-for-company";
 import { WabaConnectionTable } from "@/features/waba-connections/components/waba-connection-table";
 
 /**
@@ -15,7 +17,11 @@ export default async function WabaConnectionsPage() {
     redirect("/unauthorized");
   }
 
-  const res = await getWabaConnectionsAction({ page: 1, pageSize: 200 });
+  const [res, esRes] = await Promise.all([
+    getWabaConnectionsAction({ page: 1, pageSize: 200 }),
+    getEmbeddedSignupConfigAction(),
+  ]);
+  const es = esRes.success && esRes.data.enabled && esRes.data.appId && esRes.data.configId ? esRes.data : null;
   const list = res.success ? res.data.items : null;
   const working = list ? list.filter((c) => c.status === "Connected").length : null;
   const broken = list && working !== null ? list.length - working : null;
@@ -30,7 +36,9 @@ export default async function WabaConnectionsPage() {
           { label: "Working", value: working, tone: "green" },
           ...(broken ? [{ label: "Need a new token", value: broken, tone: "red" as const }] : []),
         ]}
-      />
+      >
+        {es && <ConnectForCompany appId={es.appId!} configId={es.configId!} graphApiVersion={es.graphApiVersion} />}
+      </PageHero>
 
       <WabaConnectionTable />
     </div>

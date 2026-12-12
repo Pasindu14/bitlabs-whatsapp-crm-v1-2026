@@ -52,6 +52,8 @@ interface Props {
   /** SuperAdmin onboarding on a company's behalf. Omit for a CompanyAdmin (the API uses their own company). */
   companyId?: string;
   label?: string;
+  /** e.g. a SuperAdmin hasn't picked the company yet. */
+  disabled?: boolean;
 }
 
 /**
@@ -59,7 +61,7 @@ interface Props {
  * creates its WhatsApp account and number (or keeps its WhatsApp Business app number: coexistence), and the
  * API finishes the setup. No credentials are typed or seen by anyone.
  */
-export function ConnectWhatsAppButton({ appId, configId, graphApiVersion, companyId, label }: Props) {
+export function ConnectWhatsAppButton({ appId, configId, graphApiVersion, companyId, label, disabled = false }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -104,7 +106,10 @@ export function ConnectWhatsAppButton({ appId, configId, graphApiVersion, compan
           : "If you haven't yet, add a payment method in WhatsApp Manager so Meta can bill your conversations.",
         duration: 10_000,
       });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.connections.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.connections.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.wabaConnections.all }),
+      ]);
       router.refresh();
     } else {
       toast.error("WhatsApp couldn't be connected", { description: res.error, duration: 10_000 });
@@ -200,7 +205,7 @@ export function ConnectWhatsAppButton({ appId, configId, graphApiVersion, compan
           setSdkReady(true);
         }}
       />
-      <Button onClick={launch} disabled={busy || !sdkReady}>
+      <Button onClick={launch} disabled={disabled || busy || !sdkReady}>
         {busy ? <Spinner data-icon="inline-start" /> : <MessageCirclePlus data-icon="inline-start" />}
         {phase === "saving" ? "Connecting…" : phase === "popup" ? "Finish in the Meta window…" : (label ?? "Connect WhatsApp")}
       </Button>
