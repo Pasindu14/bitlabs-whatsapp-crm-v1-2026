@@ -29,7 +29,7 @@ public static class WabaSecretEncryptionBackfill
             // prefix. Rows missing the prefix on either secret still need encrypting.
             var ids = await db.Database.SqlQueryRaw<Guid>(
                     "SELECT \"Id\" AS \"Value\" FROM \"WabaConnections\" " +
-                    "WHERE \"EncryptedAccessToken\" NOT LIKE 'enc:v1:%' OR \"AppSecret\" NOT LIKE 'enc:v1:%'")
+                    "WHERE \"EncryptedAccessToken\" NOT LIKE 'enc:v1:%' OR (\"AppSecret\" <> '' AND \"AppSecret\" NOT LIKE 'enc:v1:%')")
                 .ToListAsync();
 
             if (ids.Count == 0)

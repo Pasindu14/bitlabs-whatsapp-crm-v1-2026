@@ -24,5 +24,9 @@ public record WabaConnectionResponse(
     /// <summary>Meta messaging limit tier (24-hour unique-recipient cap).</summary>
     MessagingTier MessagingTier,
     /// <summary>Unique business-initiated recipients sent today, counted toward the tier cap (UTC day).</summary>
-    int DailySentToday
+    int DailySentToday,
+    /// <summary>Manual (SuperAdmin) or EmbeddedSignup (self-serve).</summary>
+    WabaConnectionSource Source = WabaConnectionSource.Manual,
+    /// <summary>True when the number also stays on the WhatsApp Business app.</summary>
+    bool IsCoexistence = false
 );

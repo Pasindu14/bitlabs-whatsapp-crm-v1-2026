@@ -1,7 +1,11 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageHero, totalOf } from "@/components/page-hero";
-import { getConnectionsAction } from "@/features/connections/actions/connections-actions";
+import {
+  getConnectionsAction,
+  getEmbeddedSignupConfigAction,
+} from "@/features/connections/actions/connections-actions";
+import { ConnectWhatsAppButton } from "@/features/connections/components/connect-whatsapp-button";
 import { ConnectionsView } from "@/features/connections/components/connections-view";
 
 export default async function ConnectionsPage() {
@@ -10,8 +14,10 @@ export default async function ConnectionsPage() {
     redirect("/unauthorized");
   }
 
-  const res = await getConnectionsAction();
+  const [res, esRes] = await Promise.all([getConnectionsAction(), getEmbeddedSignupConfigAction()]);
   const all = res.success ? res.data : null;
+  // Self-serve onboarding shows only once the platform's Meta config id is set (API env).
+  const es = esRes.success && esRes.data.enabled && esRes.data.appId && esRes.data.configId ? esRes.data : null;
   const healthy = all ? all.filter((c) => c.status === "Connected").length : null;
 
   return (
@@ -26,8 +32,17 @@ export default async function ConnectionsPage() {
             ? [{ label: "Need attention", value: all.length - healthy, tone: "red" as const }]
             : []),
         ]}
-      />
-      <ConnectionsView />
+      >
+        {es && (
+          <ConnectWhatsAppButton
+            appId={es.appId!}
+            configId={es.configId!}
+            graphApiVersion={es.graphApiVersion}
+            label={all && all.length > 0 ? "Connect another number" : "Connect WhatsApp"}
+          />
+        )}
+      </PageHero>
+      <ConnectionsView canSelfConnect={!!es} />
     </div>
   );
 }

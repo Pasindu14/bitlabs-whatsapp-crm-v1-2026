@@ -206,6 +206,12 @@ try
     builder.Services.AddScoped<wa_api.Features.Companies.ICompanyService, wa_api.Features.Companies.CompanyService>();
     builder.Services.AddScoped<wa_api.Features.WhatsApp.IWabaConnectionService, wa_api.Features.WhatsApp.WabaConnectionService>();
     builder.Services.AddScoped<wa_api.Features.WhatsApp.IMetaCredentialValidator, wa_api.Features.WhatsApp.MetaCredentialValidator>();
+    // ── Embedded Signup (PRD 4.2b): self-serve onboarding through our Tech Provider app ──
+    builder.Services.Configure<wa_api.Features.WhatsApp.EmbeddedSignup.MetaOptions>(
+        builder.Configuration.GetSection(wa_api.Features.WhatsApp.EmbeddedSignup.MetaOptions.SectionName));
+    builder.Services.AddScoped<wa_api.Features.WhatsApp.EmbeddedSignup.IEmbeddedSignupClient, wa_api.Features.WhatsApp.EmbeddedSignup.EmbeddedSignupClient>();
+    builder.Services.AddScoped<wa_api.Features.WhatsApp.EmbeddedSignup.IEmbeddedSignupService, wa_api.Features.WhatsApp.EmbeddedSignup.EmbeddedSignupService>();
+    builder.Services.AddTransient<wa_api.Features.WhatsApp.EmbeddedSignup.CoexistenceSyncJob>();
     builder.Services.AddScoped<wa_api.Features.Users.IUserService, wa_api.Features.Users.UserService>();
     builder.Services.AddScoped<wa_api.Features.Contacts.IContactService, wa_api.Features.Contacts.ContactService>();
     builder.Services.AddScoped<wa_api.Features.ContactLists.IContactListService, wa_api.Features.ContactLists.ContactListService>();

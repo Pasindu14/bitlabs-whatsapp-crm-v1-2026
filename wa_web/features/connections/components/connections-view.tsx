@@ -156,6 +156,7 @@ function ConnectionCard({ conn }: { conn: MyWabaConnection }) {
       <footer className="flex flex-wrap gap-x-8 gap-y-2 border-t bg-muted/30 px-5 py-3 text-[12.5px] sm:px-6">
         <Detail label="Phone number ID" value={conn.phoneNumberId} />
         <Detail label="Business account ID" value={conn.wabaId} />
+        {conn.isCoexistence && <Detail label="WhatsApp Business app" value="Still in use on the phone" />}
         <Detail
           label="Access token"
           value={
@@ -216,7 +217,7 @@ function ConnectionSkeleton() {
   );
 }
 
-export function ConnectionsView() {
+export function ConnectionsView({ canSelfConnect = false }: { canSelfConnect?: boolean }) {
   const { data, isLoading } = useConnections();
 
   return (
@@ -233,7 +234,9 @@ export function ConnectionsView() {
           <div>
             <p className="text-sm font-medium">No WhatsApp number connected yet</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Ask your platform administrator to connect your business number. Then you can send and receive messages.
+              {canSelfConnect
+                ? "Click Connect WhatsApp and sign in with Facebook to link your business number. You can keep using the WhatsApp Business app on it."
+                : "Ask your platform administrator to connect your business number. Then you can send and receive messages."}
             </p>
           </div>
         </div>

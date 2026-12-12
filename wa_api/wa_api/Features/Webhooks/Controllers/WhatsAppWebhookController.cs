@@ -66,7 +66,7 @@ public sealed class WhatsAppWebhookController(
                 () => connections.GetConnectionByPhoneNumberIdAsync(phoneNumberId, ct), "phone_number_id", phoneNumberId);
             if (undecryptable)
                 return Ok();   // same reasoning as the unroutable case below — never 5xx the shared URL
-            if (conn is null || string.IsNullOrWhiteSpace(conn.AppSecret))
+            if (conn is null)
             {
                 // Unroutable but plausibly legitimate: a number onboarded on Meta's side but not yet (or no
                 // longer) in our DB. This ONE URL is shared by every tenant, and Meta disables the whole
@@ -78,7 +78,11 @@ public sealed class WhatsAppWebhookController(
                     phoneNumberId);
                 return Ok();
             }
-            verified = verifier.Verify(rawBody, signature, conn.AppSecret);
+            // A manual connection carries its own Meta app's secret. An Embedded Signup connection has none:
+            // its WABA is shared with our Tech Provider app, so Meta signs with the global Meta:AppSecret.
+            verified = string.IsNullOrWhiteSpace(conn.AppSecret)
+                ? verifier.Verify(rawBody, signature)
+                : verifier.Verify(rawBody, signature, conn.AppSecret);
         }
         else
         {

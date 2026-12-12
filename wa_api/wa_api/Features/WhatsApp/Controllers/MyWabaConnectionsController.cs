@@ -41,7 +41,8 @@ public class MyWabaConnectionsController(AppDbContext db, IWabaRateLimiter rateL
             .Select(w => new WabaConnectionResponse(
                 w.Id, w.CompanyId, w.Company.Name, w.PhoneNumberId, w.WabaId,
                 w.DisplayPhoneNumber, w.Status, w.EncryptedAccessToken != "", w.IsActive, w.CreatedAt,
-                w.LastHealthCheckAt, w.HealthCheckErrorMessage, w.QualityRating, w.MessagingTier, 0))
+                w.LastHealthCheckAt, w.HealthCheckErrorMessage, w.QualityRating, w.MessagingTier, 0,
+                w.Source, w.IsCoexistence))
             .ToListAsync(ct);
 
         return Ok(ResponseHelper.Ok(await WithDailyUsageAsync(items, ct), CorrelationId));
@@ -56,7 +57,8 @@ public class MyWabaConnectionsController(AppDbContext db, IWabaRateLimiter rateL
             .Select(w => new WabaConnectionResponse(
                 w.Id, w.CompanyId, w.Company.Name, w.PhoneNumberId, w.WabaId,
                 w.DisplayPhoneNumber, w.Status, w.EncryptedAccessToken != "", w.IsActive, w.CreatedAt,
-                w.LastHealthCheckAt, w.HealthCheckErrorMessage, w.QualityRating, w.MessagingTier, 0))
+                w.LastHealthCheckAt, w.HealthCheckErrorMessage, w.QualityRating, w.MessagingTier, 0,
+                w.Source, w.IsCoexistence))
             .ToListAsync(ct);
 
         return Ok(ResponseHelper.Ok(await WithDailyUsageAsync(items, ct), CorrelationId));

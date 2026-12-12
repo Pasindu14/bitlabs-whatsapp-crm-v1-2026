@@ -200,6 +200,14 @@ public class AppDbContext(
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(x => x.MessagingTier).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(x => x.QualityRating).HasMaxLength(20);
+            e.Property(x => x.Source).HasConversion<string>().HasMaxLength(20).IsRequired()
+                .HasDefaultValue(WabaConnectionSource.Manual);
+            e.Property(x => x.BusinessId).HasMaxLength(64);
+            e.Property(x => x.RegistrationPin).HasMaxLength(256).HasConversion(secretConverter);
+            e.Property(x => x.ContactsSyncStatus).HasConversion<string>().HasMaxLength(20).IsRequired()
+                .HasDefaultValue(CoexistenceSyncStatus.NotStarted);
+            e.Property(x => x.HistorySyncStatus).HasConversion<string>().HasMaxLength(20).IsRequired()
+                .HasDefaultValue(CoexistenceSyncStatus.NotStarted);
             e.HasIndex(x => x.CompanyId);
             e.HasOne(x => x.Company)
                 .WithMany()
