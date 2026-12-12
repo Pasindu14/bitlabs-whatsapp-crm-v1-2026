@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using wa_api.Features.Webhooks.Entities;
 using wa_api.Features.Webhooks.Handlers;
 using wa_api.Features.Webhooks.Payloads;
@@ -18,7 +19,14 @@ public sealed class WebhookDispatcher(
     IWabaConnectionService waba,
     ILogger<WebhookDispatcher> logger) : IWebhookDispatcher
 {
-    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
+    // Meta isn't consistent about scalar types (coexistence docs show `timestamp` as both 123 and "123"), and one
+    // mistyped field must not fail the whole batch: numbers read from strings, strings read from numbers.
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+        Converters = { new LenientStringConverter() },
+    };
 
     public async Task DispatchAsync(WhatsAppWebhookEvent row, CancellationToken ct = default)
     {
@@ -57,7 +65,7 @@ public sealed class WebhookDispatcher(
                     logger.LogWarning("Webhook {Id}: no active connection for phone_number_id {Pnid} (field '{Field}').",
                         row.Id, phoneNumberId, field);
 
-                var ctx = new WebhookContext { Field = field, Change = change, Connection = connection };
+                var ctx = new WebhookContext { Field = field, Change = change, Connection = connection, EntryId = entry.Id };
 
                 var matched = handlers.Where(h => h.CanHandle(field, change)).ToList();
                 if (matched.Count == 0)

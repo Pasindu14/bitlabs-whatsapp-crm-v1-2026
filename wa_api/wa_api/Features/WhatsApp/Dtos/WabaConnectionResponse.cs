@@ -28,5 +28,9 @@ public record WabaConnectionResponse(
     /// <summary>Manual (SuperAdmin) or EmbeddedSignup (self-serve).</summary>
     WabaConnectionSource Source = WabaConnectionSource.Manual,
     /// <summary>True when the number also stays on the WhatsApp Business app.</summary>
-    bool IsCoexistence = false
+    bool IsCoexistence = false,
+    /// <summary>Coexistence contacts import progress.</summary>
+    CoexistenceSyncStatus ContactsSyncStatus = CoexistenceSyncStatus.NotStarted,
+    /// <summary>Coexistence chat-history import progress.</summary>
+    CoexistenceSyncStatus HistorySyncStatus = CoexistenceSyncStatus.NotStarted
 );

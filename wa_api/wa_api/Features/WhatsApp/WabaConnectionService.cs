@@ -46,7 +46,7 @@ public class WabaConnectionService(AppDbContext db, IMetaCredentialValidator met
                 w.Id, w.CompanyId, w.Company.Name, w.PhoneNumberId, w.WabaId,
                 w.DisplayPhoneNumber, w.Status, w.EncryptedAccessToken != "", w.IsActive, w.CreatedAt,
                 w.LastHealthCheckAt, w.HealthCheckErrorMessage, w.QualityRating, w.MessagingTier, 0,
-                w.Source, w.IsCoexistence))
+                w.Source, w.IsCoexistence, w.ContactsSyncStatus, w.HistorySyncStatus))
             .ToListAsync(ct);
 
         return (items, total);
@@ -244,5 +244,5 @@ public class WabaConnectionService(AppDbContext db, IMetaCredentialValidator met
             w.PhoneNumberId, w.WabaId, w.DisplayPhoneNumber, w.Status,
             !string.IsNullOrEmpty(w.EncryptedAccessToken), w.IsActive, w.CreatedAt,
             w.LastHealthCheckAt, w.HealthCheckErrorMessage, w.QualityRating, w.MessagingTier, 0,
-            w.Source, w.IsCoexistence);
+            w.Source, w.IsCoexistence, w.ContactsSyncStatus, w.HistorySyncStatus);
 }

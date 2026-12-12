@@ -51,6 +51,95 @@ public sealed class WebhookValue
     [JsonPropertyName("new_category")] public string? NewCategory { get; set; }
     [JsonPropertyName("correct_category")] public string? CorrectCategory { get; set; }
     [JsonPropertyName("category_update_timestamp")] public long? CategoryUpdateTimestamp { get; set; }
+
+    // ── Coexistence (number shared with the WhatsApp Business app) ──────────
+    // field = "smb_message_echoes": what the business sent from the phone app. Same shape as an inbound
+    // message plus `to`; customer names ride in `contacts` above.
+    [JsonPropertyName("message_echoes")] public List<WebhookInboundMessage>? MessageEchoes { get; set; }
+
+    // field = "history": the one-time chat-history import, in chunks.
+    [JsonPropertyName("history")] public List<WebhookHistoryChunk>? History { get; set; }
+
+    // field = "smb_app_state_sync": the one-time contacts import, then live contact edits.
+    [JsonPropertyName("state_sync")] public List<WebhookStateSyncItem>? StateSync { get; set; }
+
+    // ── field = "account_update" (`event` above carries e.g. PARTNER_REMOVED) ──
+    [JsonPropertyName("waba_info")] public WebhookWabaInfo? WabaInfo { get; set; }
+    [JsonPropertyName("disconnection_info")] public WebhookDisconnectionInfo? DisconnectionInfo { get; set; }
+}
+
+public sealed class WebhookHistoryChunk
+{
+    [JsonPropertyName("metadata")] public WebhookHistoryMetadata? Metadata { get; set; }
+    [JsonPropertyName("threads")] public List<WebhookHistoryThread>? Threads { get; set; }
+    /// <summary>Present instead of threads when the business declined sharing (code 2593109).</summary>
+    [JsonPropertyName("errors")] public List<WebhookError>? Errors { get; set; }
+}
+
+public sealed class WebhookHistoryMetadata
+{
+    /// <summary>0 = last day, 1 = days 1–90, 2 = days 90–180.</summary>
+    [JsonPropertyName("phase")] public int? Phase { get; set; }
+    /// <summary>Chunks can arrive out of order; this is their position.</summary>
+    [JsonPropertyName("chunk_order")] public int? ChunkOrder { get; set; }
+    /// <summary>0–100; 100 means the whole import is complete.</summary>
+    [JsonPropertyName("progress")] public int? Progress { get; set; }
+}
+
+public sealed class WebhookHistoryThread
+{
+    /// <summary>The customer's phone number (may be omitted; then see <see cref="Context"/>).</summary>
+    [JsonPropertyName("id")] public string? Id { get; set; }
+    [JsonPropertyName("context")] public WebhookHistoryThreadContext? Context { get; set; }
+    [JsonPropertyName("messages")] public List<WebhookInboundMessage>? Messages { get; set; }
+}
+
+public sealed class WebhookHistoryThreadContext
+{
+    [JsonPropertyName("wa_id")] public string? WaId { get; set; }
+    [JsonPropertyName("user_id")] public string? UserId { get; set; }
+    [JsonPropertyName("username")] public string? Username { get; set; }
+}
+
+public sealed class WebhookHistoryContext
+{
+    /// <summary>DELIVERED / ERROR / PENDING / PLAYED / READ / SENT.</summary>
+    [JsonPropertyName("status")] public string? Status { get; set; }
+}
+
+public sealed class WebhookStateSyncItem
+{
+    [JsonPropertyName("type")] public string? Type { get; set; }          // "contact"
+    [JsonPropertyName("contact")] public WebhookStateSyncContact? Contact { get; set; }
+    [JsonPropertyName("action")] public string? Action { get; set; }      // "add" (added or edited) | "remove"
+}
+
+public sealed class WebhookStateSyncContact
+{
+    [JsonPropertyName("full_name")] public string? FullName { get; set; }
+    [JsonPropertyName("first_name")] public string? FirstName { get; set; }
+    [JsonPropertyName("phone_number")] public string? PhoneNumber { get; set; }
+    [JsonPropertyName("user_id")] public string? UserId { get; set; }
+}
+
+public sealed class WebhookWabaInfo
+{
+    [JsonPropertyName("waba_id")] public string? WabaId { get; set; }
+    [JsonPropertyName("owner_business_id")] public string? OwnerBusinessId { get; set; }
+}
+
+public sealed class WebhookDisconnectionInfo
+{
+    /// <summary>ACCOUNT_DISCONNECTED, BUSINESS_DOWNGRADE, CHANGE_NUMBER, COMPANION_INACTIVITY, PRIMARY_INACTIVITY, USER_RE_REGISTERED.</summary>
+    [JsonPropertyName("reason")] public string? Reason { get; set; }
+    [JsonPropertyName("initiated_by")] public string? InitiatedBy { get; set; }   // USER | SYSTEM
+}
+
+/// <summary>Target of an echoed delete (<c>revoke</c>) or edit (<c>edit</c>) from the WhatsApp Business app.</summary>
+public sealed class WebhookMessageRef
+{
+    [JsonPropertyName("original_message_id")] public string? OriginalMessageId { get; set; }
+    [JsonPropertyName("message")] public WebhookInboundMessage? Message { get; set; }   // edit: the new content
 }
 
 public sealed class WebhookMetadata
@@ -86,6 +175,9 @@ public sealed class WebhookError
 public sealed class WebhookInboundMessage
 {
     [JsonPropertyName("from")] public string? From { get; set; }
+    [JsonPropertyName("to")] public string? To { get; set; }            // echoes: the customer's number
+    /// <summary>History: present when the CUSTOMER sent it (business-sent history messages have none).</summary>
+    [JsonPropertyName("from_user_id")] public string? FromUserId { get; set; }
     [JsonPropertyName("id")] public string? Id { get; set; }            // wamid
     [JsonPropertyName("timestamp")] public string? Timestamp { get; set; }
     [JsonPropertyName("type")] public string? Type { get; set; }        // "text" | "button" | "interactive" | "image" | ...
@@ -101,6 +193,11 @@ public sealed class WebhookInboundMessage
     [JsonPropertyName("audio")] public WebhookMedia? Audio { get; set; }
     [JsonPropertyName("document")] public WebhookMedia? Document { get; set; }
     [JsonPropertyName("sticker")] public WebhookMedia? Sticker { get; set; }
+
+    // ── Coexistence only ─────────────────────────────────────────────────────
+    [JsonPropertyName("history_context")] public WebhookHistoryContext? HistoryContext { get; set; }
+    [JsonPropertyName("revoke")] public WebhookMessageRef? Revoke { get; set; }   // echo: deleted on the phone
+    [JsonPropertyName("edit")] public WebhookMessageRef? Edit { get; set; }       // echo: edited on the phone
 }
 
 /// <summary>
@@ -163,5 +260,7 @@ public sealed class WebhookContext
     public required string Field { get; init; }
     public required WebhookChange Change { get; init; }
     public WabaConnection? Connection { get; init; }
+    /// <summary><c>entry[].id</c> — usually the WABA id; used by WABA-level events with no phone number.</summary>
+    public string? EntryId { get; init; }
     public Guid? CompanyId => Connection?.CompanyId;
 }

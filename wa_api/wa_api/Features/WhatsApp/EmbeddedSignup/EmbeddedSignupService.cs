@@ -126,7 +126,8 @@ public sealed class EmbeddedSignupService(
         return new WabaConnectionResponse(
             conn.Id, conn.CompanyId, company.Name, conn.PhoneNumberId, conn.WabaId, conn.DisplayPhoneNumber,
             conn.Status, true, conn.IsActive, conn.CreatedAt, conn.LastHealthCheckAt, conn.HealthCheckErrorMessage,
-            conn.QualityRating, conn.MessagingTier, 0, conn.Source, conn.IsCoexistence);
+            conn.QualityRating, conn.MessagingTier, 0, conn.Source, conn.IsCoexistence,
+            conn.ContactsSyncStatus, conn.HistorySyncStatus);
     }
 
     /// <summary>CompanyAdmin: always their own company (JWT). SuperAdmin: must name the company explicitly.</summary>

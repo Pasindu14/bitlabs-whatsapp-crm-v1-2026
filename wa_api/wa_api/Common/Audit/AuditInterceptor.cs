@@ -61,7 +61,10 @@ public class AuditInterceptor(IHttpContextAccessor httpContextAccessor) : SaveCh
             switch (entry.State)
             {
                 case EntityState.Added:
-                    entry.Entity.CreatedAt = now;
+                    // A preset CreatedAt is kept: imported records (e.g. WhatsApp Business app chat history)
+                    // carry their original time so threads read in order. Nothing else presets it.
+                    if (entry.Entity.CreatedAt == default)
+                        entry.Entity.CreatedAt = now;
                     entry.Entity.UpdatedAt = now;
                     // Phase 1.1: auto-stamp the tenant on insert when the caller didn't set it
                     // explicitly. SuperAdmin-driven inserts (which choose CompanyId) keep theirs.

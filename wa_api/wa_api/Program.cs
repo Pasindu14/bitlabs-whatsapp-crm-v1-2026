@@ -389,6 +389,11 @@ try
     builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.TemplateCategoryWebhookHandler>();
     builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.MessageStatusWebhookHandler>();
     builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.InboundMessageWebhookHandler>();
+    // Coexistence (number shared with the WhatsApp Business app) + account lifecycle.
+    builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.Coexistence.SmbMessageEchoesWebhookHandler>();
+    builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.Coexistence.HistoryWebhookHandler>();
+    builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.Coexistence.SmbAppStateSyncWebhookHandler>();
+    builder.Services.AddScoped<wa_api.Features.Webhooks.Handlers.IWebhookEventHandler, wa_api.Features.Webhooks.Handlers.Coexistence.AccountUpdateWebhookHandler>();
     // Phase 7 (Conversation module): InboundMessageWebhookHandler now upserts the contact + conversation,
     // writes the inbound message, and pushes a realtime event via IChatNotifier (mapped to ChatHub below).
 

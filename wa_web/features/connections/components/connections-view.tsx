@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useConnections } from "@/features/connections/hooks/use-connections";
 import type {
+  CoexistenceSyncStatus,
   MessagingTier,
   MyWabaConnection,
   WabaConnectionStatus,
@@ -47,6 +48,16 @@ const STATUS_COPY: Record<WabaConnectionStatus, { label: string; text: string; d
     dot: "bg-slate-400",
     pill: "bg-muted text-muted-foreground",
   },
+};
+
+// Coexistence imports from the WhatsApp Business app (Meta allows each one once, right after connecting).
+const SYNC_COPY: Record<CoexistenceSyncStatus, string> = {
+  NotStarted: "Not imported",
+  Requested: "Import starting…",
+  InProgress: "Importing…",
+  Done: "Imported",
+  Declined: "Not shared by the business",
+  Failed: "Couldn't import",
 };
 
 // Meta quality rating → how many of the three steps are lit, and what it means in plain words.
@@ -156,7 +167,13 @@ function ConnectionCard({ conn }: { conn: MyWabaConnection }) {
       <footer className="flex flex-wrap gap-x-8 gap-y-2 border-t bg-muted/30 px-5 py-3 text-[12.5px] sm:px-6">
         <Detail label="Phone number ID" value={conn.phoneNumberId} />
         <Detail label="Business account ID" value={conn.wabaId} />
-        {conn.isCoexistence && <Detail label="WhatsApp Business app" value="Still in use on the phone" />}
+        {conn.isCoexistence && (
+          <>
+            <Detail label="WhatsApp Business app" value="Still in use on the phone" />
+            <Detail label="Chat history" value={SYNC_COPY[conn.historySyncStatus]} />
+            <Detail label="Phone contacts" value={SYNC_COPY[conn.contactsSyncStatus]} />
+          </>
+        )}
         <Detail
           label="Access token"
           value={

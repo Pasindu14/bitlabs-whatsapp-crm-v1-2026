@@ -26,7 +26,12 @@ export interface MyWabaConnection {
   source: WabaConnectionSource;
   /** True when the number also stays on the WhatsApp Business app (Meta coexistence). */
   isCoexistence: boolean;
+  /** Coexistence: one-time import of the WhatsApp Business app's contacts and chat history. */
+  contactsSyncStatus: CoexistenceSyncStatus;
+  historySyncStatus: CoexistenceSyncStatus;
 }
+
+export type CoexistenceSyncStatus = "NotStarted" | "Requested" | "InProgress" | "Done" | "Declined" | "Failed";
 
 export type WabaConnectionSource = "Manual" | "EmbeddedSignup";
 
