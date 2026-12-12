@@ -65,6 +65,7 @@ public class WhatsAppWebhookUndecryptableConnectionTests
         var controller = new WhatsAppWebhookController(
             verifier, connections, inbox, jobs,
             new ConfigurationBuilder().Build(),
+            Microsoft.Extensions.Options.Options.Create(new wa_api.Features.WhatsApp.EmbeddedSignup.MetaOptions()),
             NullLogger<WhatsAppWebhookController>.Instance);
 
         var http = new DefaultHttpContext();

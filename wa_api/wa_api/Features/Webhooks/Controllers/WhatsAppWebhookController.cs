@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 using wa_api.Features.Webhooks.Ingestion;
 using wa_api.Features.Webhooks.Processing;
 using wa_api.Features.Webhooks.Signature;
+using Microsoft.Extensions.Options;
 using wa_api.Features.WhatsApp;
+using wa_api.Features.WhatsApp.EmbeddedSignup;
 using wa_api.Features.WhatsApp.Entities;
 
 namespace wa_api.Features.Webhooks.Controllers;
@@ -26,6 +28,7 @@ public sealed class WhatsAppWebhookController(
     IWebhookInboxService inbox,
     IBackgroundJobClient jobs,
     IConfiguration config,
+    IOptions<MetaOptions> embeddedSignup,
     ILogger<WhatsAppWebhookController> logger) : ControllerBase
 {
     /// <summary>Meta verification handshake — echoes the bare <c>hub.challenge</c> when the token matches.</summary>
@@ -99,7 +102,11 @@ public sealed class WhatsAppWebhookController(
 
             verified = conn is not null && !string.IsNullOrWhiteSpace(conn.AppSecret)
                 ? verifier.Verify(rawBody, signature, conn.AppSecret)
-                : verifier.Verify(rawBody, signature);
+                : verifier.Verify(rawBody, signature)
+                  // Some WABA-level events (e.g. account_update) carry the partner's business id, not a WABA id,
+                  // so no connection resolves; they may come from the Embedded Signup app instead of the legacy one.
+                  || (!string.IsNullOrWhiteSpace(embeddedSignup.Value.AppSecret)
+                      && verifier.Verify(rawBody, signature, embeddedSignup.Value.AppSecret));
         }
 
         if (!verified)

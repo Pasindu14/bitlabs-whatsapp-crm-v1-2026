@@ -101,7 +101,9 @@ public sealed class EmbeddedSignupService(
         conn.DisplayPhoneNumber = info.DisplayPhoneNumber ?? conn.DisplayPhoneNumber;
         conn.QualityRating = info.QualityRating ?? conn.QualityRating;
         conn.EncryptedAccessToken = token;
-        conn.AppSecret = string.Empty;          // webhooks now come signed by our Tech Provider app
+        // Meta signs this WABA's webhooks with the Tech Provider app's secret; storing it on the row lets the
+        // webhook path verify per connection, exactly like a manual connection with its own app.
+        conn.AppSecret = options.Value.AppSecret!;
         conn.Source = WabaConnectionSource.EmbeddedSignup;
         conn.IsCoexistence = isCoexistence;
         conn.RegistrationPin = pin ?? conn.RegistrationPin;

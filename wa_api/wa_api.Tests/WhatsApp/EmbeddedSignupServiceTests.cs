@@ -123,7 +123,7 @@ public class EmbeddedSignupServiceTests
         var conn = await h.Db.WabaConnections.SingleAsync();
         Assert.Equal(WabaConnectionSource.EmbeddedSignup, conn.Source);
         Assert.Equal("business-token", conn.EncryptedAccessToken);
-        Assert.Equal(string.Empty, conn.AppSecret);   // webhooks verified with the global Tech Provider secret
+        Assert.Equal("secret", conn.AppSecret);   // webhooks verified with the Tech Provider app's secret
         Assert.Equal("+94 77 123 4567", conn.DisplayPhoneNumber);
         Assert.Equal(h.Meta.RegisteredPin, conn.RegistrationPin);
         Assert.False(conn.IsCoexistence);
@@ -189,7 +189,7 @@ public class EmbeddedSignupServiceTests
         Assert.Equal("123456", h.Meta.RegisteredPin);
         var conn = await h.Db.WabaConnections.SingleAsync();
         Assert.Equal("business-token", conn.EncryptedAccessToken);
-        Assert.Equal(string.Empty, conn.AppSecret);
+        Assert.Equal("secret", conn.AppSecret);
         Assert.Equal(WabaConnectionStatus.Connected, conn.Status);
         Assert.True(conn.IsActive);
     }

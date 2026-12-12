@@ -1,12 +1,14 @@
 namespace wa_api.Features.WhatsApp.EmbeddedSignup;
 
 /// <summary>
-/// Platform-level Meta app settings (section <c>Meta</c>). These belong to OUR Tech Provider app, not to a
-/// company. Bound from env vars such as <c>Meta__AppId</c> / <c>Meta__ConfigId</c> on the VPS.
+/// Our approved Tech Provider app, used for Embedded Signup (section <c>Meta:EmbeddedSignup</c>, env vars
+/// <c>Meta__EmbeddedSignup__AppId</c> / <c>__AppSecret</c> / <c>__ConfigId</c>). Kept apart from the legacy
+/// <c>Meta:AppId</c>/<c>Meta:AppSecret</c> app, which manually connected numbers and their template uploads
+/// still use — the two apps differ.
 /// </summary>
 public sealed class MetaOptions
 {
-    public const string SectionName = "Meta";
+    public const string SectionName = "Meta:EmbeddedSignup";
 
     /// <summary>Tech Provider app id (also used for the JS SDK <c>FB.init</c>).</summary>
     public string? AppId { get; set; }

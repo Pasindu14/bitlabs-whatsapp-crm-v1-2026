@@ -82,8 +82,8 @@ public class WabaConnection : BaseEntity, ITenantEntity
 
     /// <summary>
     /// Meta App Secret used to verify the X-Hub-Signature-256 HMAC on incoming webhooks, for a connection
-    /// made through the company's OWN Meta app (manual setup). Empty for Embedded Signup connections: those
-    /// WABAs are shared with our Tech Provider app, so webhooks are signed with the global <c>Meta:AppSecret</c>.
+    /// made through the company's OWN Meta app (manual setup), or our Tech Provider app's secret for Embedded
+    /// Signup connections. Empty falls back to the global <c>Meta:AppSecret</c>.
     /// </summary>
     public string AppSecret { get; set; } = string.Empty;
 

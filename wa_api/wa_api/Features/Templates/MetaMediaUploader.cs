@@ -1,6 +1,11 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using wa_api.Common.Errors;
+using wa_api.Features.WhatsApp.EmbeddedSignup;
+using wa_api.Features.WhatsApp.Entities;
+using wa_api.Infrastructure.Persistence;
 
 namespace wa_api.Features.Templates;
 
@@ -17,15 +22,23 @@ public interface IMetaMediaUploader
 public class MetaMediaUploader(
     IHttpClientFactory httpClientFactory,
     IConfiguration config,
-    ILogger<MetaMediaUploader> logger) : IMetaMediaUploader
+    ILogger<MetaMediaUploader> logger,
+    AppDbContext? db = null,
+    IOptions<MetaOptions>? embeddedSignup = null) : IMetaMediaUploader
 {
     private const string ApiVersion = "v19.0";
 
     public async Task<string> UploadSampleAsync(
         Stream content, long length, string fileName, string mimeType, CancellationToken ct = default)
     {
-        var appId = config["Meta:AppId"];
-        var appSecret = config["Meta:AppSecret"];
+        // An upload handle belongs to the app that created it, and Meta accepts it only on a template for a WABA
+        // that app can manage. A company connected through Embedded Signup lives under the Tech Provider app;
+        // everyone else under the legacy app. (Query filter scopes this to the caller's company.)
+        var es = embeddedSignup?.Value;
+        var useEmbeddedSignupApp = es?.IsEmbeddedSignupConfigured == true && db is not null
+            && await db.WabaConnections.AnyAsync(w => w.IsActive && w.Source == WabaConnectionSource.EmbeddedSignup, ct);
+        var appId = useEmbeddedSignupApp ? es!.AppId : config["Meta:AppId"];
+        var appSecret = useEmbeddedSignupApp ? es!.AppSecret : config["Meta:AppSecret"];
         if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
             throw new BusinessRuleException("META_APP_NOT_CONFIGURED",
                 "Media headers require Meta:AppId and Meta:AppSecret to be configured.");
