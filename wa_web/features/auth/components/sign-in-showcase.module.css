@@ -211,3 +211,11 @@
   .bubble { opacity: 1; transform: none; }
   .tRead { opacity: 1; }
 }
+
+/* Shrinks the headline + cards block by viewport HEIGHT (on top of the cards' width zoom) so the sign-in
+   page fits one laptop screen without scrolling. Largest first: later, smaller steps win. */
+@media (max-height: 900px) { .fitHeight { zoom: 0.9; } }
+@media (max-height: 800px) { .fitHeight { zoom: 0.8; } }
+@media (max-height: 720px) { .fitHeight { zoom: 0.72; } }
+@media (max-height: 680px) { .fitHeight { zoom: 0.68; } }
+@media (max-height: 600px) { .fitHeight { zoom: 0.58; } }

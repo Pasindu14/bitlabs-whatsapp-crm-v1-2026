@@ -170,18 +170,26 @@ function Bar({ label, value, pct, className }: { label: string; value: string; p
 /** Left panel of the sign-in page: the brand, what Growchat does, and the product in action. */
 export function SignInShowcase() {
   return (
-    <section className={cn(s.panel, "relative flex h-full flex-col justify-between gap-10 p-10 xl:p-14")}>
+    <section
+      className={cn(
+        s.panel,
+        "relative flex h-full flex-col justify-between gap-10 overflow-hidden p-10 xl:p-14",
+        // Short laptop screens: tighter padding so the panel fits the viewport (the page never scrolls).
+        "[@media(max-height:860px)]:gap-6 [@media(max-height:860px)]:py-8 [@media(max-height:720px)]:py-6",
+      )}
+    >
       {/* The brand's double tick, drawn huge and tone-on-tone behind everything. */}
       <DoubleTick className={s.watermark} />
 
       <div className="relative flex items-center justify-center gap-5 self-center">
-        <BrandMark onDark className="size-21" />
-        <span className="text-[3rem] font-medium tracking-tight">Growchat</span>
+        <BrandMark onDark className="size-21 [@media(max-height:860px)]:size-16" />
+        <span className="text-[3rem] font-medium tracking-tight [@media(max-height:860px)]:text-[2.5rem]">Growchat</span>
       </div>
 
       {/* Side by side at every desktop width. On narrower panels the cards are zoomed down (zoom
           shrinks their layout box too, unlike a transform) so nothing drops below the fold. */}
-      <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 xl:gap-10">
+      {/* Zoomed by viewport HEIGHT too (on top of the cards' width zoom) so the whole story fits one screen. */}
+      <div className={cn("relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 xl:gap-10", s.fitHeight)}>
         <div className="space-y-5 xl:space-y-6">
           <h1 className="text-[clamp(2.4rem,3.6vw,3.25rem)] leading-[0.96] font-light tracking-[-0.035em] xl:text-[clamp(3rem,4.4vw,4.75rem)]">
             <span className={cn(s.word, "block")}>Sent.</span>
