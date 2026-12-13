@@ -72,6 +72,9 @@ public class ConversationService(
                 c.Contact.Tags,
                 c.AdSourceId != null || c.AdHeadline != null
                     ? new ConversationAdSource(c.AdSourceType, c.AdSourceId, c.AdHeadline, c.AdSourceUrl, c.AdReferredAt)
+                    : null,
+                c.AiInsightAt != null
+                    ? new ConversationInsight(c.AiIntent, c.AiLead, c.AiNote, c.AiInsightAt)
                     : null))
             .ToListAsync(ct);
 
@@ -92,6 +95,9 @@ public class ConversationService(
                 c.Contact.Tags,
                 c.AdSourceId != null || c.AdHeadline != null
                     ? new ConversationAdSource(c.AdSourceType, c.AdSourceId, c.AdHeadline, c.AdSourceUrl, c.AdReferredAt)
+                    : null,
+                c.AiInsightAt != null
+                    ? new ConversationInsight(c.AiIntent, c.AiLead, c.AiNote, c.AiInsightAt)
                     : null))
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Conversation", id);

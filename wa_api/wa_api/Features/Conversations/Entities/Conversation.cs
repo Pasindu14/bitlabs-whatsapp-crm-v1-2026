@@ -161,6 +161,42 @@ public class Conversation : BaseEntity, ITenantEntity
     /// <summary>UTC time the latest ad-referred message arrived.</summary>
     public DateTime? AdReferredAt { get; set; }
 
+    // ── AI insight ───────────────────────────────────────────────────────────
+    // What the customer wants and how ready they are to buy, read from the chat by a small model a couple
+    // of minutes after they write (ConversationInsightJob). Helps the team answer the valuable chats first.
+    // All null until the first read.
+
+    /// <summary>What the customer is after, in one word.</summary>
+    public ConversationIntent? AiIntent { get; set; }
+
+    /// <summary>How close they are to buying or booking.</summary>
+    public LeadTemperature? AiLead { get; set; }
+
+    /// <summary>One short line on why, for the team. Plain text.</summary>
+    public string? AiNote { get; set; }
+
+    /// <summary>UTC time of the last read. A read older than the customer's latest message is stale.</summary>
+    public DateTime? AiInsightAt { get; set; }
+
     public Contact Contact { get; set; } = null!;
     public WabaConnection WabaConnection { get; set; } = null!;
+}
+
+/// <summary>What a customer is after, as the AI insight reads it.</summary>
+public enum ConversationIntent
+{
+    Booking,
+    Price,
+    Order,
+    Question,
+    Complaint,
+    Other,
+}
+
+/// <summary>How ready a customer is to buy or book.</summary>
+public enum LeadTemperature
+{
+    Cold,
+    Warm,
+    Hot,
 }

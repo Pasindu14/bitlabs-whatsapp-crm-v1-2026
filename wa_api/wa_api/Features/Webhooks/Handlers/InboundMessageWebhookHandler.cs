@@ -6,6 +6,7 @@ using wa_api.Common.OptOut;
 using wa_api.Features.Contacts.Entities;
 using wa_api.Features.Conversations.Dtos;
 using wa_api.Features.Conversations.Entities;
+using wa_api.Features.Conversations.Insights;
 using wa_api.Features.Conversations.Realtime;
 using wa_api.Features.Messages.Entities;
 using wa_api.Features.Bot;
@@ -230,6 +231,17 @@ public sealed class InboundMessageWebhookHandler(
             if (mediaType is not null && !string.IsNullOrWhiteSpace(mediaNode!.Id))
                 jobs.Enqueue<InboundMediaDownloadJob>(j => j.RunAsync(message.Id, CancellationToken.None));
 
+            // Tag the chat for the inbox (intent + how hot the lead is) a little after the customer writes, so
+            // a burst of messages is read once. One schedule per chat per delay window; the job also stands
+            // down when an earlier run already covered the latest message. Not for the team's own numbers.
+            if (!teamPhones.Contains(phone!) && !cache.TryGetValue(InsightKey(conversation.Id), out _))
+            {
+                var conversationId = conversation.Id;
+                jobs.Schedule<ConversationInsightJob>(
+                    j => j.RunAsync(conversationId, CancellationToken.None), ConversationInsightJob.Delay);
+                cache.Set(InsightKey(conversation.Id), true, ConversationInsightJob.Delay);
+            }
+
             // Hand the message to the chatbot AFTER the batch commits, for the same reason as the media
             // download above: the reply job calls Meta (and now Anthropic) over HTTP, which must never
             // happen inside the webhook transaction. The job re-checks opt-out, the 24h window, the bot
@@ -310,6 +322,8 @@ public sealed class InboundMessageWebhookHandler(
     private static string ClinicSaveKey(Guid companyId, string phone) => $"clinic-crm-lead:{companyId}:{phone}";
 
     private static string ClinicNotifyKey(Guid companyId, string phone) => $"clinic-crm-message:{companyId}:{phone}";
+
+    private static string InsightKey(Guid conversationId) => $"conversation-insight:{conversationId}";
 
     private async Task<Conversation> FindOrCreateOpenAsync(Guid companyId, Guid wabaId, Contact contact, CancellationToken ct)
     {

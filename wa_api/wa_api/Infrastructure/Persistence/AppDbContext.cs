@@ -397,6 +397,9 @@ public class AppDbContext(
             // "Chats from ads" filter and per-ad counts; partial, since most chats never came from an ad.
             e.HasIndex(x => new { x.CompanyId, x.AdSourceId }, "IX_Conversations_AdSource")
                 .HasFilter("\"AdSourceId\" IS NOT NULL");
+            e.Property(x => x.AiIntent).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.AiLead).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.AiNote).HasMaxLength(200);
 
             // One OPEN conversation per (company, contact, WABA number). Partial-unique mirrors the
             // Subscriptions "active" index: Status is stored as text, so the filter is on 'Open'.

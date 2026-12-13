@@ -324,6 +324,7 @@ try
     // does hold per-conversation state, is constructed by the job instead of registered.
     builder.Services.AddSingleton<wa_api.Features.Bot.Ai.IAiReplyPlanner, wa_api.Features.Bot.Ai.AiReplyPlanner>();
     builder.Services.AddTransient<wa_api.Features.Bot.Jobs.AiReplyJob>();
+    builder.Services.AddTransient<wa_api.Features.Conversations.Insights.ConversationInsightJob>();
     builder.Services.AddTransient<wa_api.Features.Bot.Jobs.BotAutoResumeJob>();
     builder.Services.AddTransient<wa_api.Features.Bot.Jobs.BotFollowUpJob>();
     // Fills a template's variables from the business details before a follow-up goes out as one.

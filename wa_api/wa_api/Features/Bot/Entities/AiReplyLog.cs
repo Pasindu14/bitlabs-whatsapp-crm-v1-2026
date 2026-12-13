@@ -55,6 +55,9 @@ public enum AiCallKind
 
     /// <summary>The chat summary written onto a clinic CRM booking (plan 014).</summary>
     BookingSummary,
+
+    /// <summary>Reading a chat's intent and lead temperature for the inbox (ConversationInsightJob).</summary>
+    Insight,
 }
 
 /// <inheritdoc cref="AiReplyOutcome"/>

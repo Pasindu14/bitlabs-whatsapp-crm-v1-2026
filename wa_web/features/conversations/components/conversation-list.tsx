@@ -30,8 +30,9 @@ import type { Conversation, ConversationFilters } from "@/features/conversations
 import { ConversationListItem } from "./conversation-list-item";
 import { NewConversationDialog } from "./new-conversation-dialog";
 import { useOpenFromQuery } from "@/lib/hooks/use-open-from-query";
+import { isHotLead } from "./insight-chips";
 
-type Filter = "all" | "unread" | "needs-you";
+type Filter = "all" | "unread" | "hot" | "needs-you";
 
 /** Chats the bot handed to the team — someone has to answer these. */
 const needsYou = (c: Conversation) => c.botState === "Paused" && !c.botPausedByAgent;
@@ -60,12 +61,17 @@ export function ConversationList() {
 
   const counts = useMemo(() => {
     const list = conversations ?? [];
-    return { unread: list.filter((c) => c.unreadCount > 0).length, needsYou: list.filter(needsYou).length };
+    return {
+      unread: list.filter((c) => c.unreadCount > 0).length,
+      hot: list.filter((c) => isHotLead(c.insight)).length,
+      needsYou: list.filter(needsYou).length,
+    };
   }, [conversations]);
 
   const visible = useMemo(() => {
     const list = conversations ?? [];
     if (filter === "unread") return list.filter((c) => c.unreadCount > 0);
+    if (filter === "hot") return list.filter((c) => isHotLead(c.insight));
     if (filter === "needs-you") return list.filter(needsYou);
     return list;
   }, [conversations, filter]);
@@ -122,6 +128,7 @@ export function ConversationList() {
         >
           <FilterTab value="all" label="All" />
           <FilterTab value="unread" label="Unread" count={counts.unread} tone="green" />
+          <FilterTab value="hot" label="Hot" count={counts.hot} tone="orange" />
           {botOn && <FilterTab value="needs-you" label="Needs you" count={counts.needsYou} tone="amber" />}
         </ToggleGroup>
 
@@ -232,7 +239,7 @@ function FilterTab({
   value: Filter;
   label: string;
   count?: number;
-  tone?: "green" | "amber";
+  tone?: "green" | "amber" | "orange";
 }) {
   return (
     <ToggleGroupItem
@@ -244,7 +251,11 @@ function FilterTab({
         <span
           className={cn(
             "flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums",
-            tone === "amber" ? "bg-amber-500 text-white" : "bg-primary text-primary-foreground",
+            tone === "amber"
+              ? "bg-amber-500 text-white"
+              : tone === "orange"
+                ? "bg-orange-500 text-white"
+                : "bg-primary text-primary-foreground",
           )}
         >
           {count > 99 ? "99+" : count}
@@ -259,7 +270,9 @@ function EmptyList({ filter, searching, onNew }: { filter: Filter; searching: bo
     ? "No chats match these filters."
     : filter === "unread"
       ? "Nothing unread. New messages show up here first."
-      : filter === "needs-you"
+      : filter === "hot"
+        ? "No hot leads right now. Customers ready to book or buy show up here."
+        : filter === "needs-you"
         ? "The bot hasn't handed any chats to your team."
         : "When a customer messages your WhatsApp number, the chat appears here.";
 

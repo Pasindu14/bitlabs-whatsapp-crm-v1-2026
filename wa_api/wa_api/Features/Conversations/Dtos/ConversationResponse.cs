@@ -39,8 +39,17 @@ public record ConversationResponse(
     /// </summary>
     IReadOnlyList<string>? Tags = null,
     /// <summary>The Meta ad or post this chat came from, when it did.</summary>
-    ConversationAdSource? Ad = null
+    ConversationAdSource? Ad = null,
+    /// <summary>The AI's read of what the customer wants and how hot the lead is. Null until first read.</summary>
+    ConversationInsight? Insight = null
 );
+
+/// <summary>What the customer is after and how ready they are, as the AI read the chat.</summary>
+public record ConversationInsight(ConversationIntent? Intent, LeadTemperature? Lead, string? Note, DateTime? At)
+{
+    public static ConversationInsight? From(Conversation c) =>
+        c.AiInsightAt is null ? null : new ConversationInsight(c.AiIntent, c.AiLead, c.AiNote, c.AiInsightAt);
+}
 
 /// <summary>Click-to-WhatsApp attribution shown on a chat that started from an ad.</summary>
 public record ConversationAdSource(string? SourceType, string? SourceId, string? Headline, string? SourceUrl, DateTime? ReferredAt)
@@ -59,5 +68,9 @@ public static class ConversationResponseExtensions
     /// stay null and the client keeps its current ones.
     /// </summary>
     public static ConversationResponse WithTeamFields(this ConversationResponse r, Conversation c, Contact? contact) =>
-        r with { AssignedUserId = c.AssignedUserId, Tags = contact?.Tags, Ad = ConversationAdSource.From(c) };
+        r with
+        {
+            AssignedUserId = c.AssignedUserId, Tags = contact?.Tags, Ad = ConversationAdSource.From(c),
+            Insight = ConversationInsight.From(c),
+        };
 }

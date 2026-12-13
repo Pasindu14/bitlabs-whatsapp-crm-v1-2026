@@ -6,6 +6,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using wa_api.Common.Tenancy;
 using wa_api.Features.Conversations.Dtos;
+using wa_api.Features.Conversations.Insights;
 using wa_api.Features.Conversations.Realtime;
 using wa_api.Features.Messages.Entities;
 using wa_api.Features.Bot.Jobs;
@@ -77,9 +78,17 @@ public class InboundMediaWebhookHandlerTests
         public List<Job> Leads { get; } = [];
         /// <summary>The clinic-CRM "new message" notifications.</summary>
         public List<Job> Notifies { get; } = [];
+        /// <summary>The delayed AI inbox-tag reads, kept apart so the bot/media assertions stay exact.</summary>
+        public List<(Job Job, IState State)> Insights { get; } = [];
 
         public string Create(Job job, IState state)
         {
+            if (job.Type == typeof(ConversationInsightJob))
+            {
+                Insights.Add((job, state));
+                return Guid.NewGuid().ToString();
+            }
+
             (job.Type == typeof(ClinicCrmLeadJob) ? Leads
                 : job.Type == typeof(ClinicCrmMessageJob) ? Notifies
                 : Created).Add(job);
@@ -312,6 +321,11 @@ public class InboundMediaWebhookHandlerTests
         var job = Assert.Single(jobs.Created);
         Assert.Equal(typeof(AiReplyJob), job.Type);
         Assert.Equal(msg.Id, Assert.IsType<Guid>(job.Args[0]));
+
+        // The chat is also queued for an AI inbox tag, delayed so a burst of messages is read once.
+        var (insight, state) = Assert.Single(jobs.Insights);
+        Assert.Equal(msg.ConversationId, Assert.IsType<Guid>(insight.Args[0]));
+        Assert.IsType<ScheduledState>(state);
     }
 
     /// <summary>

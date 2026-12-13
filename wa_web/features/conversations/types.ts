@@ -31,6 +31,19 @@ export interface Conversation {
   tags?: string[] | null;
   /** The Click-to-WhatsApp ad or boosted post the chat came from. */
   ad?: ConversationAd | null;
+  /** The AI's read of what the customer wants and how ready they are. Null until the first read. */
+  insight?: ConversationInsight | null;
+}
+
+export type ConversationIntent = "Booking" | "Price" | "Order" | "Question" | "Complaint" | "Other";
+export type LeadTemperature = "Cold" | "Warm" | "Hot";
+
+export interface ConversationInsight {
+  intent: ConversationIntent | null;
+  lead: LeadTemperature | null;
+  /** One short line on why, for the team. */
+  note: string | null;
+  at: string | null;
 }
 
 export interface ConversationAd {

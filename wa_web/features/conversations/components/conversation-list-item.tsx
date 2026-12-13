@@ -9,6 +9,7 @@ import { useMarkConversationRead } from "@/features/conversations/hooks/use-conv
 import { initials, formatListTime, avatarTone } from "./format";
 import { Button } from "@/components/ui/button";
 import { AdSourceBadge, OwnerAvatar, TagChip } from "./team-inbox";
+import { InsightChips } from "./insight-chips";
 
 export function ConversationListItem({
   conversation,
@@ -95,8 +96,9 @@ export function ConversationListItem({
               )}
             </span>
           </div>
-          {tags.length > 0 && (
+          {(tags.length > 0 || conversation.insight) && (
             <div className="mt-1 flex min-w-0 items-center gap-1 overflow-hidden">
+              <InsightChips insight={conversation.insight} />
               {tags.slice(0, 3).map((t) => (
                 <TagChip key={t} tag={t} className="h-4 px-1.5 text-[10px]" />
               ))}
