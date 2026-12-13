@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Controller,
   useFieldArray,
@@ -10,7 +10,7 @@ import {
   type UseFormRegister,
 } from "react-hook-form";
 import Link from "next/link";
-import { Plus, Trash2, Repeat } from "lucide-react";
+import { AlertTriangle, ChevronDown, Plus, Repeat, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -21,17 +21,114 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { SectionCard } from "./section-card";
 import { useApprovedTemplates } from "@/features/templates/hooks/use-templates";
 import type { SaveBotProfileInput } from "@/features/bot/schema/bot-schema";
 
-/** A Select item cannot have an empty value, so "nothing picked" needs a stand-in. */
-const NO_TEMPLATE = "__none__";
 import { Label } from "@/components/ui/label";
 
-/** Meta only accepts free-text messages this long after the customer's last message. */
-const WINDOW_HOURS = 24;
+/** A Select item cannot have an empty value, so "nothing picked" needs a stand-in. */
+const NO_TEMPLATE = "__none__";
+
+/**
+ * Past this many hours a step needs a template. Meta's window is 24 hours from the CUSTOMER's last message,
+ * but step delays count from the ASSISTANT's reply, which came a little later — so a "24 hour" step lands
+ * just after the window has shut. 23 leaves an hour of margin.
+ */
+const FREE_TEXT_HOURS = 23;
 const MAX_STEPS = 10;
+
+type Step = SaveBotProfileInput["followUpSteps"][number];
+
+const needsTemplate = (step: Pick<Step, "delayMinutes"> | undefined) =>
+  (step?.delayMinutes ?? 0) > FREE_TEXT_HOURS * 60;
+
+const hours = (h: number) => h * 60;
+
+/**
+ * Ready-made sequences. They only fill the form: every step stays editable, and nothing is saved until
+ * "Save assistant". Within the window the assistant rewrites the script in its own words, so these are
+ * written as the gist, not a verbatim message. Later steps still need the company's own approved template.
+ */
+const PRESETS: { id: string; name: string; summary: string; steps: Omit<Step, "templateId" | "variableOverrides">[] }[] = [
+  {
+    id: "gentle",
+    name: "Gentle check-in",
+    summary: "2 steps, same day and next day. No template needed.",
+    steps: [
+      {
+        delayMinutes: hours(4),
+        message: "Hi! Just checking you got everything you needed. Any questions I can help with?",
+      },
+      {
+        delayMinutes: hours(22),
+        message:
+          "Hi again — happy to help whenever you're ready. Would you like me to share prices or hold a time for you?",
+      },
+    ],
+  },
+  {
+    id: "booking",
+    name: "Booking push",
+    summary: "4 steps over 5 days. Days 2 and 5 need a template.",
+    steps: [
+      {
+        delayMinutes: hours(2),
+        message: "Following up on your question — would you like me to book you in? I can check today's free times.",
+      },
+      {
+        delayMinutes: hours(20),
+        message:
+          "Hi! Slots this week are filling up. Shall I hold one for you? Just tell me a day that suits you.",
+      },
+      {
+        delayMinutes: hours(48),
+        message: "Hi {{1}}, still interested? Reply and we'll find a time that works for you.",
+      },
+      {
+        delayMinutes: hours(120),
+        message: "Hi {{1}}, last check-in from us. Reply any time if you'd like to book.",
+      },
+    ],
+  },
+  {
+    id: "offer",
+    name: "Offer reminder",
+    summary: "3 steps ending with an offer. Day 3 needs a template.",
+    steps: [
+      {
+        delayMinutes: hours(6),
+        message: "Hi! Did you get a chance to look at the details? Happy to answer anything.",
+      },
+      {
+        delayMinutes: hours(22),
+        message:
+          "Just so you know, our current offer is still on. Want me to reserve it for you before it ends?",
+      },
+      {
+        delayMinutes: hours(72),
+        message: "Hi {{1}}, our offer ends soon. Reply YES and we'll reserve it for you.",
+      },
+    ],
+  },
+];
 
 /**
  * The follow-up sequence a quiet customer gets. Delays are entered in hours and stored in minutes,
@@ -40,7 +137,7 @@ const MAX_STEPS = 10;
  *
  * A step holds BOTH a script and a template, and the clock decides which is used: inside Meta's
  * 24-hour window the assistant rewrites the script, outside it only an approved template can be sent.
- * So a step past 24 hours without a template is saved, but skipped when it comes due.
+ * So a step past 23 hours (see FREE_TEXT_HOURS) without a template is saved, but skipped when it comes due.
  */
 export function FollowUpSteps({
   control,
@@ -55,12 +152,24 @@ export function FollowUpSteps({
   footer?: ReactNode;
 }) {
   const hasErrors = Boolean(errors.followUpSteps);
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control,
     name: "followUpSteps",
   });
   const { data: templates } = useApprovedTemplates();
   const steps = useWatch({ control, name: "followUpSteps" });
+  const [pendingPreset, setPendingPreset] = useState<(typeof PRESETS)[number] | null>(null);
+
+  const skipped = (steps ?? []).filter((st) => needsTemplate(st) && !st.templateId).length;
+
+  const applyPreset = (preset: (typeof PRESETS)[number]) =>
+    replace(preset.steps.map((st) => ({ ...st, templateId: null, variableOverrides: [] })));
+
+  const choosePreset = (preset: (typeof PRESETS)[number]) => {
+    // Replacing someone's own steps without asking would throw away their wording.
+    if ((steps ?? []).some((st) => st.message?.trim())) setPendingPreset(preset);
+    else applyPreset(preset);
+  };
 
   return (
     <SectionCard
@@ -119,11 +228,11 @@ export function FollowUpSteps({
             placeholder="Anything else I can help with, or shall I set it up for you?"
           />
 
-          {/* Past 24 hours the script cannot be sent, so the template is the whole message. */}
-          {(steps?.[index]?.delayMinutes ?? 0) > WINDOW_HOURS * 60 && (
+          {/* Past the window the script cannot be sent, so the template is the whole message. */}
+          {needsTemplate(steps?.[index]) && (
             <div className="space-y-1.5 rounded-md bg-muted/50 p-2.5">
               <Label className="text-xs font-medium">
-                Template to send (required past 24 hours)
+                Template to send (required past {FREE_TEXT_HOURS} hours)
               </Label>
               <Controller
                 control={control}
@@ -177,24 +286,84 @@ export function FollowUpSteps({
         <p className="text-xs text-destructive">{errors.followUpSteps.message}</p>
       )}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={fields.length >= MAX_STEPS}
-        onClick={() => {
-          const last = fields.length > 0 ? fields[fields.length - 1].delayMinutes : 0;
-          append({
-            delayMinutes: last > 0 ? last + 24 * 60 : 6 * 60,
-            message: "",
-            templateId: null,
-            variableOverrides: [],
-          });
-        }}
-      >
-        <Plus className="mr-2 size-4" />
-        Add follow-up
-      </Button>
+      {skipped > 0 && (
+        <p className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          {skipped === 1 ? "1 follow-up" : `${skipped} follow-ups`} past {FREE_TEXT_HOURS} hours{" "}
+          {skipped === 1 ? "has" : "have"} no template, so {skipped === 1 ? "it" : "they"} will be skipped. Pick an
+          approved template for {skipped === 1 ? "it" : "each"}.
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={fields.length >= MAX_STEPS}
+          onClick={() => {
+            // Read the live values, not the field-array snapshot, so an edited delay is respected.
+            const last = steps?.length ? (steps[steps.length - 1].delayMinutes ?? 0) : 0;
+            append({
+              delayMinutes: last > 0 ? last + hours(24) : hours(6),
+              message: "",
+              templateId: null,
+              variableOverrides: [],
+            });
+          }}
+        >
+          <Plus className="mr-2 size-4" />
+          Add follow-up
+        </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" size="sm">
+              <Sparkles className="mr-2 size-4" />
+              Use a ready-made sequence
+              <ChevronDown className="ml-1 size-3.5 opacity-60" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-72">
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+              Fills the steps below. Edit anything, then save.
+            </DropdownMenuLabel>
+            {PRESETS.map((preset) => (
+              <DropdownMenuItem
+                key={preset.id}
+                onSelect={() => choosePreset(preset)}
+                className="flex flex-col items-start gap-0.5 py-2"
+              >
+                <span className="text-sm font-medium">{preset.name}</span>
+                <span className="text-xs text-muted-foreground">{preset.summary}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <AlertDialog open={!!pendingPreset} onOpenChange={(o) => !o && setPendingPreset(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace your follow-ups?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &ldquo;{pendingPreset?.name}&rdquo; replaces the {fields.length === 1 ? "step" : `${fields.length} steps`}{" "}
+              you have now. Nothing is saved until you click Save assistant, so you can still reload to undo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep mine</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingPreset) applyPreset(pendingPreset);
+                setPendingPreset(null);
+              }}
+            >
+              Replace
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {footer}
     </SectionCard>
   );
