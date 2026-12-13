@@ -51,6 +51,7 @@ const HEADER_LABELS: Record<(typeof HEADER_TYPES)[number], string> = {
   none: "None",
   text: "Text",
   image: "Image",
+  video: "Video",
   document: "Document",
 };
 
@@ -377,7 +378,7 @@ export function TemplateBuilderForm({ mode, defaultValues, onSave, onCategoryCha
                 </div>
               )}
 
-              {(headerType === "image" || headerType === "document") && (
+              {(headerType === "image" || headerType === "video" || headerType === "document") && (
                 <div className="space-y-1">
                   <MediaUpload
                     mediaType={headerType}

@@ -136,7 +136,7 @@ export const builderSchema = z
       else if (count === 1 && !v.headerTextExample)
         ctx.addIssue({ code: "custom", path: ["headerTextExample"], message: "Provide an example for the header variable" });
     }
-    if (!isCarousel && (v.headerType === "image" || v.headerType === "document") && !v.headerMediaHandle)
+    if (!isCarousel && (v.headerType === "image" || v.headerType === "video" || v.headerType === "document") && !v.headerMediaHandle)
       ctx.addIssue({ code: "custom", path: ["headerMediaHandle"], message: "Upload a sample media file" });
 
     // ── Body: Meta content rules + variables/examples ─────────────────────

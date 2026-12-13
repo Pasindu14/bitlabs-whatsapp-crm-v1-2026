@@ -91,7 +91,8 @@ export function MediaUpload({ mediaType, purpose = "header", value, onChange, di
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Meta needs a sample {mediaType} to approve the {purpose}. (Requires Meta app credentials configured on the server.)
+        Meta needs a sample {mediaType} to approve the {purpose}.
+        {mediaType === "video" ? " MP4 (H.264 video, AAC audio), up to 16 MB." : ""}
       </p>
     </div>
   );

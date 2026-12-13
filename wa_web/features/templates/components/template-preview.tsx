@@ -10,7 +10,7 @@ function fill(text: string, examples: string[]): string {
   return text.replace(/\{\{(\d+)\}\}/g, (_, n) => examples[Number(n) - 1] || `{{${n}}}`);
 }
 
-const MEDIA_ICON = { image: ImageIcon, document: FileText } as const;
+const MEDIA_ICON = { image: ImageIcon, video: Video, document: FileText } as const;
 
 const BUTTON_ICON = { url: ExternalLink, phone_number: Phone, quick_reply: CornerUpLeft } as const;
 
@@ -90,8 +90,17 @@ export function TemplatePreview({ values }: { values: BuilderFormValues }) {
               alt="Header media"
               className="mb-2 h-28 w-full rounded-md object-cover"
             />
+          ) : isCarousel ? null : values.headerType === "video" && values.headerMediaPreviewId ? (
+            <video
+              src={`/api/templates/media-preview/${values.headerMediaPreviewId}`}
+              className="mb-2 h-28 w-full rounded-md bg-black object-cover"
+              muted
+              playsInline
+              controls
+              preload="metadata"
+            />
           ) : (
-            (values.headerType === "image" || values.headerType === "document") && (
+            (values.headerType === "image" || values.headerType === "video" || values.headerType === "document") && (
               <div className="mb-2 flex h-28 items-center justify-center rounded-md bg-zinc-100 text-zinc-400 dark:bg-zinc-600 dark:text-zinc-300">
                 {(() => {
                   const Icon = MEDIA_ICON[values.headerType];
