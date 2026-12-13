@@ -18,6 +18,7 @@ import { TemplateBuilderForm } from "./template-builder-form";
 import { TemplatePreview } from "./template-preview";
 import { TemplateStatusBadge } from "./template-status-badge";
 import { TemplateDialogs } from "./template-dialogs";
+import { rejectionText } from "@/features/templates/rejection-reason";
 
 /** Read-only view for submitted templates (editing is rejected by the API once out of Draft). */
 function ReadOnlyTemplate({ template }: { template: Template }) {
@@ -36,9 +37,10 @@ function ReadOnlyTemplate({ template }: { template: Template }) {
             <TemplateStatusBadge status={template.status} />
           </div>
 
-          {template.status === "Rejected" && template.rejectionReason && (
+          {template.status === "Rejected" && rejectionText(template.rejectionReason) && (
             <p className="rounded-md bg-red-500/10 p-2 text-sm text-red-600 dark:text-red-400">
-              {template.rejectionReason}
+              <span className="font-medium">Why Meta rejected it: </span>
+              {rejectionText(template.rejectionReason)}
             </p>
           )}
 

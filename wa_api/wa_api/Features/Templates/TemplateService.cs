@@ -250,6 +250,11 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
         template.MetaTemplateId = result.MetaTemplateId;
         template.Status = TemplateStatusMapper.Parse(result.Status) ?? TemplateStatus.Pending;
         template.RejectionReason = null;
+        // Meta can reject on the spot. Its webhook for that often lands before this row is saved, so it
+        // finds no template and the reason is lost — ask for the reason now instead.
+        if (template.Status == TemplateStatus.Rejected
+            && await meta.GetStatusAsync(result.MetaTemplateId, conn.EncryptedAccessToken, ct) is { } rejected)
+            template.RejectionReason = rejected.RejectionReason;
         template.SubmittedAt = DateTime.UtcNow;
         template.LastSyncedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);

@@ -33,7 +33,11 @@ public static class TemplateStatusMapper
     {
         if (Parse(status.Status) is { } mapped)
             t.Status = mapped;
-        t.RejectionReason = t.Status == TemplateStatus.Rejected ? status.RejectionReason : null;
+        // A rejection with no reason in this update keeps the one already captured: the webhook carries
+        // Meta's plain-English reason, and a later poll (code only, or none) must not wipe it.
+        t.RejectionReason = t.Status == TemplateStatus.Rejected
+            ? (string.IsNullOrWhiteSpace(status.RejectionReason) ? t.RejectionReason : status.RejectionReason)
+            : null;
         // Meta decides the final category and may move a "utility" template to Marketing (it is billed as
         // whatever Meta says). Mirror it so the UI and the opt-out rules match what is actually sent.
         if (ParseCategory(status.Category) is { } category)

@@ -43,6 +43,8 @@ public sealed class WebhookValue
     [JsonPropertyName("message_template_name")] public string? MessageTemplateName { get; set; }
     [JsonPropertyName("message_template_language")] public string? MessageTemplateLanguage { get; set; }
     [JsonPropertyName("reason")] public string? Reason { get; set; }
+    /// <summary>Meta's plain-English reason and fix for a rejected template (alongside the <c>reason</c> code).</summary>
+    [JsonPropertyName("rejection_info")] public WebhookRejectionInfo? RejectionInfo { get; set; }
 
     // ── field = "template_category_update" (shares the message_template_* ids above) ──
     // Advance notice: correct_category (what it will become) + category_update_timestamp; new_category is
@@ -120,6 +122,12 @@ public sealed class WebhookStateSyncContact
     [JsonPropertyName("first_name")] public string? FirstName { get; set; }
     [JsonPropertyName("phone_number")] public string? PhoneNumber { get; set; }
     [JsonPropertyName("user_id")] public string? UserId { get; set; }
+}
+
+public sealed class WebhookRejectionInfo
+{
+    [JsonPropertyName("reason")] public string? Reason { get; set; }
+    [JsonPropertyName("recommendation")] public string? Recommendation { get; set; }
 }
 
 public sealed class WebhookWabaInfo

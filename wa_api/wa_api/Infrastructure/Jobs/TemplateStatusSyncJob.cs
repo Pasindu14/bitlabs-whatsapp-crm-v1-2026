@@ -21,11 +21,16 @@ public class TemplateStatusSyncJob(IServiceScopeFactory scopeFactory, ILogger<Te
         var meta = scope.ServiceProvider.GetRequiredService<IMetaTemplateClient>();
         var notifier = scope.ServiceProvider.GetRequiredService<INotificationService>();
 
-        // Only non-terminal templates need polling; include the connection for its access token.
+        // Only non-terminal templates need polling; include the connection for its access token. A recent
+        // rejection with no reason is polled too: its webhook can arrive before the row exists and be dropped.
+        var reasonCutoff = DateTime.UtcNow.AddDays(-7);
         var pending = await db.Templates
             .IgnoreQueryFilters()
             .Include(t => t.WabaConnection)
-            .Where(t => t.IsActive && t.Status == TemplateStatus.Pending && t.MetaTemplateId != null)
+            .Where(t => t.IsActive && t.MetaTemplateId != null
+                        && (t.Status == TemplateStatus.Pending
+                            || (t.Status == TemplateStatus.Rejected && t.RejectionReason == null
+                                && t.SubmittedAt != null && t.SubmittedAt > reasonCutoff)))
             .ToListAsync();
 
         if (pending.Count == 0)
@@ -49,7 +54,10 @@ public class TemplateStatusSyncJob(IServiceScopeFactory scopeFactory, ILogger<Te
 
             var prevStatus = t.Status;
             TemplateStatusMapper.Apply(t, status, now);
-            if (t.Status != TemplateStatus.Pending)
+            // A Meta answer of "NONE" still settles it, so the row stops being re-polled.
+            if (t.Status == TemplateStatus.Rejected && t.RejectionReason is null)
+                t.RejectionReason = "NONE";
+            if (t.Status != TemplateStatus.Pending && t.Status != prevStatus)
                 logger.LogInformation("TemplateStatusSync: {Name} ({Lang}) → {Status}", t.Name, t.Language, t.Status);
             if (prevStatus != TemplateStatus.Approved && t.Status == TemplateStatus.Approved)
                 newlyApproved.Add(t);

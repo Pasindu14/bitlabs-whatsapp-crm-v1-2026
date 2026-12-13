@@ -13,6 +13,7 @@ import {
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { TemplateStatusBadge } from "./template-status-badge";
 import type { TemplateRow } from "@/features/templates/types";
+import { rejectionText } from "@/features/templates/rejection-reason";
 
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -78,9 +79,12 @@ export function getTemplateColumns(actions: TemplateColumnActions): ColumnDef<Te
         return (
           <div className="flex flex-col items-start gap-1">
             <TemplateStatusBadge status={t.status} />
-            {t.status === "Rejected" && t.rejectionReason && (
-              <span className="max-w-[220px] truncate text-xs text-muted-foreground" title={t.rejectionReason}>
-                {t.rejectionReason}
+            {t.status === "Rejected" && rejectionText(t.rejectionReason) && (
+              <span
+                className="max-w-[260px] line-clamp-2 text-xs text-red-600 dark:text-red-400"
+                title={rejectionText(t.rejectionReason) ?? undefined}
+              >
+                {rejectionText(t.rejectionReason)}
               </span>
             )}
           </div>

@@ -38,8 +38,23 @@ public sealed class TemplateStatusWebhookHandler(AppDbContext db, ILogger<Templa
 
         // Mapper maps event→status, keeps the rejection reason only when Rejected, and stamps LastSyncedAt.
         // Category isn't used by Apply, so null is fine. Unrecognized events (e.g. PENDING_DELETION) → no change.
-        TemplateStatusMapper.Apply(template, new MetaTemplateStatus(v.Event, null, v.Reason), DateTime.UtcNow);
+        TemplateStatusMapper.Apply(template, new MetaTemplateStatus(v.Event, null, ReasonOf(v)), DateTime.UtcNow);
         logger.LogInformation("Template {Name} ({Lang}) → {Status} via webhook.",
             template.Name, template.Language, template.Status);
+    }
+
+    /// <summary>
+    /// Meta's plain-English reason and how to fix it when the update carries them, else the bare code
+    /// (e.g. INVALID_FORMAT). "NONE" is not a reason.
+    /// </summary>
+    public static string? ReasonOf(WebhookValue v)
+    {
+        var info = v.RejectionInfo;
+        var text = string.Join(" ", new[] { info?.Reason, info?.Recommendation }
+            .Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
+        if (text.Length > 0) return text.Length <= 2000 ? text : text[..2000];
+        return string.IsNullOrWhiteSpace(v.Reason) || v.Reason.Equals("NONE", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : v.Reason;
     }
 }
