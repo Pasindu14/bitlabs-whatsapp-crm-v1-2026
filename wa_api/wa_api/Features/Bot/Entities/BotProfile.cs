@@ -109,6 +109,14 @@ public class BotProfile : BaseEntity, ITenantEntity
     public int HandoffResumeMinutes { get; set; }
 
     /// <summary>
+    /// Minutes the bot stays quiet on a chat after a person on the team replies, in Growchat or from the
+    /// WhatsApp Business app on the phone (coexistence). Zero means the bot keeps replying regardless.
+    /// </summary>
+    public int HumanReplyPauseMinutes { get; set; } = DefaultHumanReplyPauseMinutes;
+
+    public const int DefaultHumanReplyPauseMinutes = 60;
+
+    /// <summary>
     /// Rules that only apply to this kind of business, e.g. a clinic's "never give medical advice". The
     /// built-in rules are written for any business; anything specific to one trade goes here.
     /// </summary>

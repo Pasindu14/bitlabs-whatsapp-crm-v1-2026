@@ -26,9 +26,6 @@ public sealed class SmbMessageEchoesWebhookHandler(
     ILogger<SmbMessageEchoesWebhookHandler> logger,
     IBotGate? botGate = null) : IWebhookEventHandler
 {
-    /// <summary>Same as an agent replying in Growchat: the bot comes back on its own after an hour.</summary>
-    private static readonly TimeSpan TakeoverDuration = TimeSpan.FromMinutes(60);
-
     public bool CanHandle(string field, WebhookChange change)
         => field == "smb_message_echoes" && change.Value?.MessageEchoes is { Count: > 0 };
 
@@ -51,6 +48,8 @@ public sealed class SmbMessageEchoesWebhookHandler(
             .Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!).Distinct().ToList();
         var existing = await CoexistenceThreads.ExistingByWamidAsync(db, wamids, ct);
         bool? botLive = null;
+        TimeSpan? pause = null;
+        var pauseLoaded = false;   // looked up once per batch, only when a live bot needs pausing
 
         foreach (var echo in echoes)
         {
@@ -105,12 +104,18 @@ public sealed class SmbMessageEchoesWebhookHandler(
             if (conversation.BotState == ConversationBotState.Active)
             {
                 botLive ??= botGate is null || await botGate.IsLiveAsync(companyId, ct);
-                if (botLive == true)
+                // Same pause as an agent replying in Growchat; the company sets how long (or turns it off).
+                if (botLive == true && !pauseLoaded)
+                {
+                    pause = await HumanReplyPause.ForCompanyAsync(db, companyId, ct);
+                    pauseLoaded = true;
+                }
+                if (botLive == true && pause is { } pauseFor)
                 {
                     conversation.BotState = ConversationBotState.Paused;
                     conversation.BotPausedAt = now;
                     conversation.BotPausedByUserId = null;
-                    conversation.BotResumesAt = now + TakeoverDuration;
+                    conversation.BotResumesAt = now + pauseFor;
                 }
             }
 

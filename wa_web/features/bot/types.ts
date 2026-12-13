@@ -81,6 +81,8 @@ export interface BotProfile {
   industryRules: string | null;
   /** Whether the bot checks times and books. Off for shops and order lines. */
   bookingsEnabled: boolean;
+  /** Minutes the bot stays quiet after a person replies, in Growchat or from the phone app. 0 = never pause. */
+  humanReplyPauseMinutes: number;
 }
 
 /** One follow-up step (mirrors wa_api BotFollowUpStepDto). Delay counts from the assistant's last reply. */

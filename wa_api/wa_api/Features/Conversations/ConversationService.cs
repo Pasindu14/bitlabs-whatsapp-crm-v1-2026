@@ -35,12 +35,6 @@ public class ConversationService(
     /// <summary>Max preview length stored on the conversation snapshot.</summary>
     private const int PreviewLength = 200;
 
-    /// <summary>
-    /// How long the bot stays out of the way after an agent replies by hand. Long enough to finish a
-    /// conversation, short enough that a thread is not silently orphaned when the agent moves on.
-    /// </summary>
-    private static readonly TimeSpan TakeoverDuration = TimeSpan.FromMinutes(60);
-
     public async Task<(IReadOnlyList<ConversationResponse> Items, int Total)> GetPagedAsync(
         int page, int pageSize, string? search, CancellationToken ct = default)
     {
@@ -156,7 +150,8 @@ public class ConversationService(
     /// An agent typing IS the takeover. Pausing here rather than rejecting the send (the stricter
     /// design in plan 005 D2) keeps the composer working exactly as it does today while closing the
     /// real hazard: an AI running a multi-turn conversation talking over the person who just stepped
-    /// in. The bot comes back on its own after an hour, or the agent hands it back sooner.
+    /// in. The bot comes back on its own after the company's pause (an hour by default, or never pauses if
+    /// set to 0), or the agent hands it back sooner.
     /// <para>
     /// Only when there is a bot to pause: for a company without the chatbot this would stamp every
     /// thread an agent replies on as "paused", then have the auto-resume job undo it an hour later.
@@ -165,12 +160,13 @@ public class ConversationService(
     private async Task PauseBotForTakeoverAsync(Conversation conversation, CancellationToken ct)
     {
         if (conversation.BotState == ConversationBotState.Active
-            && (botGate is null || await botGate.IsLiveAsync(conversation.CompanyId, ct)))
+            && (botGate is null || await botGate.IsLiveAsync(conversation.CompanyId, ct))
+            && await HumanReplyPause.ForCompanyAsync(db, conversation.CompanyId, ct) is { } pauseFor)
         {
             conversation.BotState = ConversationBotState.Paused;
             conversation.BotPausedAt = DateTime.UtcNow;
             conversation.BotPausedByUserId = CurrentUserId();
-            conversation.BotResumesAt = DateTime.UtcNow + TakeoverDuration;
+            conversation.BotResumesAt = DateTime.UtcNow + pauseFor;
         }
     }
 

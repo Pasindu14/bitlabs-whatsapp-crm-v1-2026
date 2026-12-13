@@ -6,6 +6,7 @@ using Hangfire.States;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using wa_api.Common.Tenancy;
+using wa_api.Features.Bot.Entities;
 using wa_api.Features.Conversations.Dtos;
 using wa_api.Features.Conversations.Entities;
 using wa_api.Features.Conversations.Realtime;
@@ -108,6 +109,53 @@ public class CoexistenceWebhookHandlerTests
         Assert.Equal(ConversationBotState.Paused, conversation.BotState);
         Assert.Equal("Nimal", (await db.Contacts.IgnoreQueryFilters().SingleAsync()).Name);
         Assert.Equal(1, notifier.Count);
+    }
+
+    private static async Task SendEchoAsync(AppDbContext db, WabaConnection conn, string wamid)
+    {
+        var postCommit = new WebhookPostCommitActions(NullLogger<WebhookPostCommitActions>.Instance);
+        await EchoHandler(db, new NoopNotifier(), postCommit, new Jobs()).HandleAsync(Ctx(conn, "smb_message_echoes", new WebhookValue
+        {
+            MessageEchoes = [new WebhookInboundMessage
+            {
+                From = Business, To = Customer, Id = wamid, Timestamp = Epoch(DateTime.UtcNow), Type = "text",
+                Text = new WebhookText { Body = "On my way" },
+            }],
+        }));
+        await db.SaveChangesAsync();
+    }
+
+    [Theory]
+    [InlineData(null, 60)]   // no bot profile yet: the default hour
+    [InlineData(15, 15)]     // the company's own setting
+    public async Task Echo_pauses_the_bot_for_the_companys_configured_minutes(int? configured, int expected)
+    {
+        var (db, conn) = await SetupAsync();
+        if (configured is { } minutes)
+        {
+            db.BotProfiles.Add(new BotProfile { CompanyId = conn.CompanyId, BusinessName = "Shop", HumanReplyPauseMinutes = minutes });
+            await db.SaveChangesAsync();
+        }
+
+        await SendEchoAsync(db, conn, "wamid.p1");
+
+        var conversation = await db.Conversations.IgnoreQueryFilters().SingleAsync();
+        Assert.Equal(ConversationBotState.Paused, conversation.BotState);
+        Assert.Equal(DateTime.UtcNow.AddMinutes(expected), conversation.BotResumesAt!.Value, TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task Echo_leaves_the_bot_on_when_the_company_turned_the_pause_off()
+    {
+        var (db, conn) = await SetupAsync();
+        db.BotProfiles.Add(new BotProfile { CompanyId = conn.CompanyId, BusinessName = "Shop", HumanReplyPauseMinutes = 0 });
+        await db.SaveChangesAsync();
+
+        await SendEchoAsync(db, conn, "wamid.p2");
+
+        var conversation = await db.Conversations.IgnoreQueryFilters().SingleAsync();
+        Assert.Equal(ConversationBotState.Active, conversation.BotState);
+        Assert.Null(conversation.BotResumesAt);
     }
 
     [Fact]

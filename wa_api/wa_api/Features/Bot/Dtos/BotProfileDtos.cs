@@ -27,7 +27,8 @@ public record BotProfileResponse(
     Guid? HandoffAlertTemplateId,
     int HandoffResumeMinutes,
     string? IndustryRules,
-    bool BookingsEnabled
+    bool BookingsEnabled,
+    int HumanReplyPauseMinutes
 );
 
 /// <summary>
@@ -71,7 +72,10 @@ public record SaveBotProfileRequest(
     /// <summary>Rules for this kind of business only. Null leaves the saved rules alone; empty clears them.</summary>
     [MaxLength(2000)] string? IndustryRules = null,
     /// <summary>Whether the bot books appointments. Null leaves the saved setting alone.</summary>
-    bool? BookingsEnabled = null
+    bool? BookingsEnabled = null,
+    /// <summary>Minutes the bot pauses after a person replies (Growchat or the phone app). 0 = never
+    /// pause. Null leaves the saved setting alone.</summary>
+    [Range(0, 10080)] int? HumanReplyPauseMinutes = null
 );
 
 public record BotFaqResponse(

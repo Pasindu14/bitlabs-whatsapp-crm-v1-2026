@@ -549,6 +549,11 @@ namespace wa_api.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
 
+                    b.Property<int>("HumanReplyPauseMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60);
+
                     b.Property<string>("IndustryRules")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

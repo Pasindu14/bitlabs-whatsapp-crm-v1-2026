@@ -24,6 +24,18 @@ const NO_TEMPLATE = "__none__";
 /** Customer name, customer number, one-line summary — what the alert template must take. */
 const ALERT_VARIABLES = 3;
 
+/** How long the assistant stays quiet after a person replies. 0 = it keeps replying. */
+const PAUSE_OPTIONS: { minutes: number; label: string }[] = [
+  { minutes: 0, label: "Don't pause, keep replying" },
+  { minutes: 15, label: "15 minutes" },
+  { minutes: 30, label: "30 minutes" },
+  { minutes: 60, label: "1 hour" },
+  { minutes: 120, label: "2 hours" },
+  { minutes: 240, label: "4 hours" },
+  { minutes: 480, label: "8 hours" },
+  { minutes: 1440, label: "24 hours" },
+];
+
 function variableCount(body: string): number {
   const numbers = [...body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
   return numbers.length ? Math.max(...numbers) : 0;
@@ -50,6 +62,7 @@ export function HandoffAlerts({
     errors.handoffAlertPhones ||
     errors.handoffAlertTemplateId ||
     errors.handoffResumeMinutes ||
+    errors.humanReplyPauseMinutes ||
     errors.resumeBotAfterIdleHours,
   );
   const { data: templates } = useApprovedTemplates();
@@ -136,6 +149,43 @@ export function HandoffAlerts({
         {errors.handoffAlertTemplateId?.message ? (
           <p className="text-xs text-destructive">{errors.handoffAlertTemplateId.message}</p>
         ) : null}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>When someone on your team replies, pause the assistant for</Label>
+        <Controller
+          control={control}
+          name="humanReplyPauseMinutes"
+          render={({ field }) => {
+            const current = Number(field.value ?? 60);
+            // A value saved some other way (not one of the presets) still shows as itself.
+            const options = PAUSE_OPTIONS.some((o) => o.minutes === current)
+              ? PAUSE_OPTIONS
+              : [...PAUSE_OPTIONS, { minutes: current, label: `${current} minutes` }];
+            return (
+              <Select value={String(current)} onValueChange={(v) => field.onChange(Number(v))}>
+                <SelectTrigger className="w-full sm:max-w-sm" onBlur={field.onBlur}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((o) => (
+                    <SelectItem key={o.minutes} value={String(o.minutes)}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            );
+          }}
+        />
+        {errors.humanReplyPauseMinutes?.message ? (
+          <p className="text-xs text-destructive">{errors.humanReplyPauseMinutes.message}</p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Counts replies sent from Growchat and from the WhatsApp Business app on your phone, so the
+            assistant never talks over a person. It picks the chat up again after this time.
+          </p>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

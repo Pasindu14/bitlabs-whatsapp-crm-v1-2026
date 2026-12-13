@@ -108,6 +108,7 @@ function ProfileForm({
       handoffResumeMinutes: profile.handoffResumeMinutes ?? 0,
       industryRules: profile.industryRules ?? "",
       bookingsEnabled: profile.bookingsEnabled ?? true,
+      humanReplyPauseMinutes: profile.humanReplyPauseMinutes ?? 60,
     },
   });
 

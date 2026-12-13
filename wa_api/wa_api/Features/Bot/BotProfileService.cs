@@ -52,6 +52,7 @@ public class BotProfileService(AppDbContext db) : IBotProfileService
         // clinic's medical rule or switch its bookings off.
         if (request.IndustryRules is not null) profile.IndustryRules = Clean(request.IndustryRules);
         if (request.BookingsEnabled is { } bookingsEnabled) profile.BookingsEnabled = bookingsEnabled;
+        if (request.HumanReplyPauseMinutes is { } pauseMinutes) profile.HumanReplyPauseMinutes = pauseMinutes;
         if (request.FollowUpSteps is not null)
             profile.FollowUpSteps = NormalizeFollowUpSteps(request.FollowUpSteps);
 
@@ -255,7 +256,7 @@ public class BotProfileService(AppDbContext db) : IBotProfileService
     /// <summary>The shape the settings screen renders before a tenant has saved anything.</summary>
     private static BotProfileResponse Empty() => new(
         null, false, false, string.Empty, string.Empty, null, null, null, null, null, null, 500, null, [], 24, [], null, 0,
-        null, true);
+        null, true, BotProfile.DefaultHumanReplyPauseMinutes);
 
     private static BotProfileResponse Map(BotProfile p) => new(
         p.Id, true, p.IsEnabled, p.BusinessName, p.BusinessDescription, p.ToneNotes, p.Location,
@@ -268,7 +269,8 @@ public class BotProfileService(AppDbContext db) : IBotProfileService
         p.HandoffAlertTemplateId,
         p.HandoffResumeMinutes,
         p.IndustryRules,
-        p.BookingsEnabled);
+        p.BookingsEnabled,
+        p.HumanReplyPauseMinutes);
 
     private static BotFaqResponse Map(BotFaq f) => new(
         f.Id, f.Question, f.Answer, f.SortOrder, f.IsEnabled, f.CreatedAt, f.UpdatedAt);

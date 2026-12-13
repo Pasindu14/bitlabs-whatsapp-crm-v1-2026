@@ -814,6 +814,7 @@ public class AppDbContext(
             e.Property(x => x.BookingInstructions).HasMaxLength(1000);
             e.Property(x => x.ResumeBotAfterIdleHours).HasDefaultValue(24);
             e.Property(x => x.HandoffResumeMinutes).HasDefaultValue(0);
+            e.Property(x => x.HumanReplyPauseMinutes).HasDefaultValue(BotProfile.DefaultHumanReplyPauseMinutes);
             e.Property(x => x.HandoffAlertPhones)
                 .HasColumnType("text[]")
                 .IsRequired()

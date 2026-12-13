@@ -117,6 +117,12 @@ export const saveBotProfileSchema = z.object({
     .nullable()
     .transform((v) => v ?? ""),
   bookingsEnabled: z.boolean().default(true),
+  humanReplyPauseMinutes: z.coerce
+    .number({ message: "Pick how long to pause" })
+    .int()
+    .min(0)
+    .max(10_080, "Keep this under 7 days")
+    .default(60),
 });
 
 export const saveBotFaqSchema = z.object({
