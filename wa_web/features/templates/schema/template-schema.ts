@@ -30,6 +30,11 @@ export function normalizePhone(s: string): string {
 }
 
 /** Distinct, sorted positional variable indices found in `text` (e.g. "{{1}} {{2}}" → [1,2]). */
+/** The first {{...}} that isn't a plain number (e.g. {{Name}}), which Meta rejects. Null when there is none. */
+export function namedVar(text: string): string | null {
+  return text.match(/\{\{(?!\d+\}\})[^{}]*\}\}/)?.[0] ?? null;
+}
+
 export function placeholderIndices(text: string): number[] {
   const nums = new Set<number>();
   for (const m of text.matchAll(PLACEHOLDER_RE)) nums.add(Number(m[1]));
@@ -157,6 +162,18 @@ export const builderSchema = z
       ctx.addIssue({ code: "custom", path: ["body"], message: "Remove the extra line breaks — no more than two newlines in a row." });
     } else if (emojiCount(v.body) > 10) {
       ctx.addIssue({ code: "custom", path: ["body"], message: "Use at most 10 emojis in the body." });
+    } else if (namedVar(v.body)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: `${namedVar(v.body)} isn't a valid variable. Use numbered variables like {{1}}, {{2}} and pick what fills them when you send.`,
+      });
+    } else if (/^\s*\{\{\d+\}\}|\{\{\d+\}\}\s*$/.test(v.body)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: "Meta rejects a message that starts or ends with a variable. Add a word before or after it.",
+      });
     } else if (!contiguous) {
       ctx.addIssue({ code: "custom", path: ["body"], message: "Variables must be numbered consecutively from {{1}}" });
     } else if (idx.length > 0 && tokenCount < minTokens) {

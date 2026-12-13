@@ -295,6 +295,14 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
     [GeneratedRegex(@"\{\{(\d+)\}\}")]
     private static partial Regex PlaceholderRegex();
 
+    /// <summary>A {{...}} that is not a plain number, e.g. {{Name}}. Meta rejects these on a positional template.</summary>
+    [GeneratedRegex(@"\{\{(?!\d+\}\})[^{}]*\}\}")]
+    private static partial Regex NamedPlaceholderRegex();
+
+    /// <summary>A body that opens or closes with a variable. Meta rejects those as INVALID_FORMAT.</summary>
+    [GeneratedRegex(@"^\{\{\d+\}\}|\{\{\d+\}\}$")]
+    private static partial Regex EdgePlaceholderRegex();
+
     [GeneratedRegex(@"^\+[1-9]\d{1,14}$")]
     private static partial Regex E164Regex();
 
@@ -340,6 +348,15 @@ public partial class TemplateService(AppDbContext db, IMetaTemplateClient meta, 
         else if (EmojiCount(body) > 10)
         {
             fields["components.body.text"] = ["Use at most 10 emojis in the body."];
+        }
+        else if (NamedPlaceholderRegex().Match(body) is { Success: true } named)
+        {
+            fields["components.body.text"] =
+                [$"{named.Value} isn't a valid variable. Use numbered variables like {{{{1}}}}, {{{{2}}}}."];
+        }
+        else if (EdgePlaceholderRegex().IsMatch(body))
+        {
+            fields["components.body.text"] = ["The body can't start or end with a variable. Add a word before or after it."];
         }
         else
         {
