@@ -13,16 +13,26 @@ import {
   startConversationAction,
   deleteConversationMessageAction,
   setConversationBotStateAction,
+  assignConversationAction,
+  setConversationTagsAction,
+  getAssigneesAction,
+  getConversationTagsAction,
+  getQuickRepliesAction,
+  saveQuickReplyAction,
+  deleteQuickReplyAction,
 } from "@/features/conversations/actions/conversation-actions";
 import { useConversationStore } from "@/features/conversations/store/conversation-store";
-import type { StartConversationInput } from "@/features/conversations/schema/conversation-schema";
-import type { ConversationMessage } from "@/features/conversations/types";
+import type {
+  QuickReplyInput,
+  StartConversationInput,
+} from "@/features/conversations/schema/conversation-schema";
+import type { Conversation, ConversationFilters, ConversationMessage } from "@/features/conversations/types";
 
-export function useConversations(search: string) {
+export function useConversations(search: string, filters: ConversationFilters = {}) {
   return useQuery({
-    queryKey: queryKeys.conversations.list({ search }),
+    queryKey: queryKeys.conversations.list({ search, ...filters }),
     queryFn: async () => {
-      const res = await getConversationsAction({ page: 1, pageSize: 50, search: search || undefined });
+      const res = await getConversationsAction({ page: 1, pageSize: 50, search: search || undefined, ...filters });
       if (!res.success) throw new Error(res.error);
       return res.data.items;
     },
@@ -189,5 +199,116 @@ export function useSetConversationBotState() {
       toast.success(conversation.botState === "Paused" ? "You're handling this chat" : "Back to the bot");
     },
     onError: (error: ActionFailure) => handleErrorToast(error, "Chat", "update"),
+  });
+}
+
+// ── Team inbox ───────────────────────────────────────────────────────────────
+
+/** Company members a chat can be assigned to. Rarely changes, so it is cached for a few minutes. */
+export function useAssignees() {
+  return useQuery({
+    queryKey: queryKeys.conversations.assignees(),
+    queryFn: async () => {
+      const res = await getAssigneesAction();
+      if (!res.success) throw new Error(res.error);
+      return res.data;
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Every tag in use in the company — for the filter and the tag picker's suggestions. */
+export function useConversationTags() {
+  return useQuery({
+    queryKey: queryKeys.conversations.tags(),
+    queryFn: async () => {
+      const res = await getConversationTagsAction();
+      if (!res.success) throw new Error(res.error);
+      return res.data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+/** After an owner/tag change: flip the open thread now, then let the list refetch into the right filter. */
+function onConversationChanged(qc: ReturnType<typeof useQueryClient>, conversation: Conversation) {
+  useConversationStore.getState().patchSelected(conversation);
+  qc.invalidateQueries({ queryKey: queryKeys.conversations.lists() });
+}
+
+export function useAssignConversation() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ conversationId, userId }: { conversationId: string; userId: string | null }) => {
+      const res = await assignConversationAction(conversationId, userId);
+      if (!res.success) throw res;
+      return res.data;
+    },
+    onSuccess: (conversation) => onConversationChanged(qc, conversation),
+    onError: (error: ActionFailure) => handleErrorToast(error, "Chat", "assign"),
+  });
+}
+
+export function useSetConversationTags() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ conversationId, tags }: { conversationId: string; tags: string[] }) => {
+      const res = await setConversationTagsAction(conversationId, { tags });
+      if (!res.success) throw res;
+      return res.data;
+    },
+    onSuccess: (conversation) => {
+      onConversationChanged(qc, conversation);
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.tags() });
+    },
+    onError: (error: ActionFailure) => handleErrorToast(error, "Tags", "save"),
+  });
+}
+
+export function useQuickReplies() {
+  return useQuery({
+    queryKey: queryKeys.conversations.quickReplies(),
+    queryFn: async () => {
+      const res = await getQuickRepliesAction();
+      if (!res.success) throw new Error(res.error);
+      return res.data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useSaveQuickReply() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string | null; input: QuickReplyInput }) => {
+      const res = await saveQuickReplyAction(id, input);
+      if (!res.success) throw res;
+      return res.data;
+    },
+    onSuccess: (_reply, { id }) => {
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.quickReplies() });
+      toast.success(id ? "Quick reply updated" : "Quick reply added");
+    },
+    onError: (error: ActionFailure) => handleErrorToast(error, "Quick reply", "save"),
+  });
+}
+
+export function useDeleteQuickReply() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await deleteQuickReplyAction(id);
+      if (!res.success) throw res;
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.quickReplies() });
+      toast.success("Quick reply deleted");
+    },
+    onError: (error: ActionFailure) => handleErrorToast(error, "Quick reply", "delete"),
   });
 }

@@ -1297,6 +1297,12 @@ namespace wa_api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<List<string>>("Tags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1310,6 +1316,10 @@ namespace wa_api.Migrations
                     b.HasIndex("CompanyId", "Phone")
                         .IsUnique();
 
+                    b.HasIndex(new[] { "Tags" }, "IX_Contacts_Tags");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Tags" }, "IX_Contacts_Tags"), "gin");
+
                     b.ToTable("Contacts");
                 });
 
@@ -1317,6 +1327,35 @@ namespace wa_api.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AdCtwaClid")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("AdHeadline")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("AdReferredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AdSourceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("AdSourceType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("AdSourceUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AssignedUserId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("BotAsksMade")
@@ -1395,6 +1434,11 @@ namespace wa_api.Migrations
                     b.HasIndex("WabaConnectionId");
 
                     b.HasIndex("CompanyId", "LastMessageAt");
+
+                    b.HasIndex(new[] { "CompanyId", "AdSourceId" }, "IX_Conversations_AdSource")
+                        .HasFilter("\"AdSourceId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "CompanyId", "AssignedUserId" }, "IX_Conversations_Assignee");
 
                     b.HasIndex(new[] { "BotResumesAt" }, "IX_Conversations_BotResumesAt")
                         .HasFilter("\"BotResumesAt\" IS NOT NULL");
@@ -1792,6 +1836,42 @@ namespace wa_api.Migrations
                         .IsUnique();
 
                     b.ToTable("Plans");
+                });
+
+            modelBuilder.Entity("wa_api.Features.QuickReplies.QuickReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Shortcut")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "CompanyId", "Shortcut" }, "UX_QuickReplies_Shortcut")
+                        .IsUnique();
+
+                    b.ToTable("QuickReplies");
                 });
 
             modelBuilder.Entity("wa_api.Features.Subscriptions.Entities.PayHereOrder", b =>
@@ -2726,6 +2806,15 @@ namespace wa_api.Migrations
                     b.Navigation("Package");
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("wa_api.Features.QuickReplies.QuickReply", b =>
+                {
+                    b.HasOne("wa_api.Features.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("wa_api.Features.Subscriptions.Entities.PayHereOrder", b =>

@@ -1,3 +1,4 @@
+using wa_api.Features.Contacts.Entities;
 using wa_api.Features.Conversations.Entities;
 using wa_api.Features.Messages.Entities;
 
@@ -29,5 +30,34 @@ public record ConversationResponse(
     /// True when a person paused the bot here, false when the bot handed the thread over itself (or it is
     /// not paused). Lets the inbox say "the bot passed this to the team" instead of "you're handling it".
     /// </summary>
-    bool BotPausedByAgent = false
+    bool BotPausedByAgent = false,
+    /// <summary>The team member who owns this chat; null when unassigned. The client resolves the name.</summary>
+    Guid? AssignedUserId = null,
+    /// <summary>
+    /// The contact's labels. Null (not empty) on a realtime push that didn't load them — the client keeps what
+    /// it has rather than wiping the chips until the next list fetch.
+    /// </summary>
+    IReadOnlyList<string>? Tags = null,
+    /// <summary>The Meta ad or post this chat came from, when it did.</summary>
+    ConversationAdSource? Ad = null
 );
+
+/// <summary>Click-to-WhatsApp attribution shown on a chat that started from an ad.</summary>
+public record ConversationAdSource(string? SourceType, string? SourceId, string? Headline, string? SourceUrl, DateTime? ReferredAt)
+{
+    public static ConversationAdSource? From(Conversation c) =>
+        c.AdSourceId is null && c.AdHeadline is null
+            ? null
+            : new ConversationAdSource(c.AdSourceType, c.AdSourceId, c.AdHeadline, c.AdSourceUrl, c.AdReferredAt);
+}
+
+public static class ConversationResponseExtensions
+{
+    /// <summary>
+    /// Adds the team-inbox fields (owner, tags, ad source) to a snapshot built from loaded entities, so every
+    /// realtime push carries them. <paramref name="contact"/> may be null where it wasn't loaded; tags then
+    /// stay null and the client keeps its current ones.
+    /// </summary>
+    public static ConversationResponse WithTeamFields(this ConversationResponse r, Conversation c, Contact? contact) =>
+        r with { AssignedUserId = c.AssignedUserId, Tags = contact?.Tags, Ad = ConversationAdSource.From(c) };
+}

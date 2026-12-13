@@ -8,7 +8,19 @@ public interface IConversationService
     /// <summary>Paged inbox for the caller's company, newest <c>LastMessageAt</c> first, searchable by
     /// contact name/phone.</summary>
     Task<(IReadOnlyList<ConversationResponse> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, string? search, CancellationToken ct = default);
+        int page, int pageSize, string? search, ConversationListFilter? filter = null, CancellationToken ct = default);
+
+    /// <summary>Gives the chat to a team member, or unassigns it (null). Pushes "conversationUpdated".</summary>
+    Task<ConversationResponse> AssignAsync(Guid conversationId, Guid? userId, CancellationToken ct = default);
+
+    /// <summary>Replaces the chat's contact's tags. Pushes "conversationUpdated".</summary>
+    Task<ConversationResponse> SetTagsAsync(Guid conversationId, IEnumerable<string> tags, CancellationToken ct = default);
+
+    /// <summary>Every tag in use in the caller's company, for the filter and the tag picker.</summary>
+    Task<IReadOnlyList<string>> GetTagsAsync(CancellationToken ct = default);
+
+    /// <summary>The company's CompanyAdmins and Agents a chat can be assigned to.</summary>
+    Task<IReadOnlyList<AssigneeResponse>> GetAssigneesAsync(CancellationToken ct = default);
 
     /// <summary>Single conversation; throws 404 when it isn't visible to the caller.</summary>
     Task<ConversationResponse> GetByIdAsync(Guid id, CancellationToken ct = default);

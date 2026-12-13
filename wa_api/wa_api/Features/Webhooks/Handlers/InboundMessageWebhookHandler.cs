@@ -204,6 +204,10 @@ public sealed class InboundMessageWebhookHandler(
             conversation.BotFollowUpSentAt = null;
             conversation.BotFollowUpStepsSent = 0;
 
+            // Click-to-WhatsApp: credit the thread to the ad (or boosted post) the customer came through.
+            if (m.Referral is { } referral)
+                ApplyReferral(conversation, referral, sentAt);
+
             QueueNotify(companyId, conversation, contact, connection, message, now);
 
             // Tell the clinic's CRM a customer wrote — only for real content (not STOP, a reaction, a sticker
@@ -346,7 +350,7 @@ public sealed class InboundMessageWebhookHandler(
             conversation.LastMessageAt, conversation.LastMessageBody, conversation.LastMessageDirection,
             conversation.UnreadCount, conversation.WindowExpiresAt,
             conversation.CreatedAt == default ? now : conversation.CreatedAt,
-            conversation.BotState, conversation.BotResumesAt, conversation.BotPausedByUserId != null);
+            conversation.BotState, conversation.BotResumesAt, conversation.BotPausedByUserId != null).WithTeamFields(conversation, contact);
 
         var messageDto = new ConversationMessageResponse(
             message.Id, conversation.Id, message.Body, message.Direction, message.Status,
@@ -359,6 +363,31 @@ public sealed class InboundMessageWebhookHandler(
     }
 
     private static string Truncate(string s) => s.Length <= PreviewLength ? s : s[..PreviewLength];
+
+    /// <summary>
+    /// Stores the latest ad referral on the thread. Clipped to the column sizes: these strings come from Meta,
+    /// and a headline longer than we expected must not fail the whole webhook batch.
+    /// </summary>
+    private static void ApplyReferral(Conversation conversation, WebhookReferral referral, DateTime sentAt)
+    {
+        if (string.IsNullOrWhiteSpace(referral.SourceId) && string.IsNullOrWhiteSpace(referral.Headline)
+            && string.IsNullOrWhiteSpace(referral.SourceUrl))
+            return;
+
+        conversation.AdSourceType = Clip(referral.SourceType, 20);
+        conversation.AdSourceId = Clip(referral.SourceId, 64);
+        conversation.AdHeadline = Clip(FirstNonBlank(referral.Headline, referral.Body), 300);
+        conversation.AdSourceUrl = Clip(referral.SourceUrl, 1000);
+        conversation.AdCtwaClid = Clip(referral.CtwaClid, 256);
+        conversation.AdReferredAt = sentAt;
+    }
+
+    private static string? Clip(string? s, int max)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        s = s.Trim();
+        return s.Length <= max ? s : s[..max];
+    }
 
     /// <summary>
     /// Meta's send time (epoch seconds as a string). A missing or unparseable value counts as "just now" so

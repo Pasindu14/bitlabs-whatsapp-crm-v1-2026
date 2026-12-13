@@ -40,8 +40,13 @@ services:
       REDIS_CONNECTION: "redis:6379,abortConnect=false"
       # Files sent from the inbox; purged after Media__RetentionDays (default 90) by the media-retention job.
       Media__StoragePath: /data/media
+      # Daily log files on a volume, so logs survive deploys (container logs die with the container).
+      # Read them on the host: docker run --rm -v wa_api_logs-data:/l alpine tail -n 200 /l/api-$(date +%Y%m%d).log
+      Logs__Path: /data/logs
+      Logs__RetainDays: "30"
     volumes:
       - media-data:/data/media
+      - logs-data:/data/logs
     depends_on:
       redis:
         condition: service_healthy
@@ -134,6 +139,7 @@ services:
 
 volumes:
   media-data:
+  logs-data:
   redis-data:
   caddy-data:
   caddy-config:

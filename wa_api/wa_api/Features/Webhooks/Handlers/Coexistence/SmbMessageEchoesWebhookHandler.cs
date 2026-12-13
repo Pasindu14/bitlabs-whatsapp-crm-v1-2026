@@ -156,7 +156,7 @@ public sealed class SmbMessageEchoesWebhookHandler(
             conversation.LastMessageAt, conversation.LastMessageBody, conversation.LastMessageDirection,
             conversation.UnreadCount, conversation.WindowExpiresAt,
             conversation.CreatedAt == default ? now : conversation.CreatedAt,
-            conversation.BotState, conversation.BotResumesAt, conversation.BotPausedByUserId != null);
+            conversation.BotState, conversation.BotResumesAt, conversation.BotPausedByUserId != null).WithTeamFields(conversation, conversation.Contact);
 
         var messageDto = new ConversationMessageResponse(
             message.Id, conversation.Id, message.Body, message.Direction, message.Status,

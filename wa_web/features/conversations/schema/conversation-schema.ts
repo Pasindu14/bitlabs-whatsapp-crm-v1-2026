@@ -27,3 +27,24 @@ export const startConversationSchema = z
   .refine((v) => !!v.templateId || !!v.body, { message: "Write a message or choose a template", path: ["body"] });
 
 export type StartConversationInput = z.infer<typeof startConversationSchema>;
+
+/** A tag as the API accepts it: trimmed, 1–32 characters. Up to 10 per contact. */
+export const setTagsSchema = z.object({
+  tags: z.array(z.string().trim().min(1).max(32, "Keep each tag under 32 characters")).max(10, "Up to 10 tags"),
+});
+
+/** Quick reply form. The leading slash is optional; the API stores the shortcut without it. */
+export const quickReplySchema = z.object({
+  shortcut: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/^\//, "").toLowerCase())
+    .pipe(
+      z
+        .string()
+        .regex(/^[a-z0-9_-]{1,32}$/, "Use 1–32 lowercase letters, numbers, - or _ (for example: price)"),
+    ),
+  body: z.string().trim().min(1, "Write the reply text").max(4096, "Too long (max 4096 characters)"),
+});
+
+export type QuickReplyInput = z.input<typeof quickReplySchema>;

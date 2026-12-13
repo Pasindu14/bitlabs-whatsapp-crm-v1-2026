@@ -33,7 +33,10 @@ export const useConversationStore = create<ConversationUIState>((set, get) => ({
   select: (conversation) => set({ selected: conversation }),
   patchSelected: (conversation) =>
     set((state) =>
-      state.selected && state.selected.id === conversation.id ? { selected: conversation } : state,
+      state.selected && state.selected.id === conversation.id
+        ? // Some realtime pushes don't load the contact's tags (null) — keep the chips we already show.
+          { selected: { ...conversation, tags: conversation.tags ?? state.selected.tags } }
+        : state,
     ),
 
   botTyping: {},

@@ -1,9 +1,11 @@
 "use server";
 
 import { createAction } from "@/lib/actions/wrapper";
-import { ConversationService } from "@/features/conversations/services/conversation-service";
+import { ConversationService, QuickReplyService } from "@/features/conversations/services/conversation-service";
 import {
+  quickReplySchema,
   sendConversationMessageSchema,
+  setTagsSchema,
   startConversationSchema,
 } from "@/features/conversations/schema/conversation-schema";
 import type { ConversationListParams } from "@/features/conversations/types";
@@ -60,4 +62,48 @@ export const setConversationBotStateAction = createAction(
   { name: "setConversationBotStateAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
   async (conversationId: string, paused: boolean, resumeAfterMinutes?: number) =>
     ConversationService.setBotState(conversationId, paused, resumeAfterMinutes),
+);
+
+export const assignConversationAction = createAction(
+  { name: "assignConversationAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
+  async (conversationId: string, userId: string | null) => ConversationService.assign(conversationId, userId),
+);
+
+export const setConversationTagsAction = createAction(
+  { name: "setConversationTagsAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
+  async (conversationId: string, raw: unknown) => {
+    const input = setTagsSchema.parse(raw);
+    return ConversationService.setTags(conversationId, input.tags);
+  },
+);
+
+export const getAssigneesAction = createAction(
+  { name: "getAssigneesAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
+  async () => ConversationService.getAssignees(),
+);
+
+export const getConversationTagsAction = createAction(
+  { name: "getConversationTagsAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
+  async () => ConversationService.getTags(),
+);
+
+export const getQuickRepliesAction = createAction(
+  { name: "getQuickRepliesAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
+  async () => QuickReplyService.getAll(),
+);
+
+export const saveQuickReplyAction = createAction(
+  { name: "saveQuickReplyAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
+  async (id: string | null, raw: unknown) => {
+    const input = quickReplySchema.parse(raw);
+    return id ? QuickReplyService.update(id, input) : QuickReplyService.create(input);
+  },
+);
+
+export const deleteQuickReplyAction = createAction(
+  { name: "deleteQuickReplyAction", requireAuth: true, requiredRole: COMPANY_ADMIN },
+  async (id: string) => {
+    await QuickReplyService.remove(id);
+    return { id };
+  },
 );

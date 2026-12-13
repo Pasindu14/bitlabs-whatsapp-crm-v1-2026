@@ -169,7 +169,7 @@ public sealed class AutoReplyJob(
                 conversation.WabaConnectionId, conversation.WabaConnection.DisplayPhoneNumber, conversation.Status,
                 conversation.LastMessageAt, conversation.LastMessageBody, conversation.LastMessageDirection,
                 conversation.UnreadCount, conversation.WindowExpiresAt, conversation.CreatedAt, conversation.BotState, conversation.BotResumesAt,
-                conversation.BotPausedByUserId != null);
+                conversation.BotPausedByUserId != null).WithTeamFields(conversation, conversation.Contact);
 
             var messageDto = new ConversationMessageResponse(
                 reply.Id, conversation.Id, reply.Body, reply.Direction, reply.Status,

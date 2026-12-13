@@ -126,6 +126,41 @@ public class Conversation : BaseEntity, ITenantEntity
     /// </summary>
     public int BotFollowUpStepsSent { get; set; }
 
+    // ── Team inbox ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The team member who owns this chat. Null means unassigned (anyone can pick it up). Set by hand,
+    /// or by the first manual reply on an unassigned chat. Not a FK: a user is deactivated, never
+    /// deleted, and the inbox resolves the name from the company's member list.
+    /// </summary>
+    public Guid? AssignedUserId { get; set; }
+
+    /// <summary>UTC time of the last (re)assignment. Null while unassigned.</summary>
+    public DateTime? AssignedAt { get; set; }
+
+    // ── Click-to-WhatsApp ad attribution ─────────────────────────────────────
+    // Meta attaches a `referral` object to the first message a customer sends after tapping an ad (or a
+    // boosted post). We keep the LATEST one per thread: a customer who comes back through a second ad is
+    // credited to that ad. All null for chats that did not start from an ad.
+
+    /// <summary>"ad" or "post".</summary>
+    public string? AdSourceType { get; set; }
+
+    /// <summary>Meta's id for the ad or post — the key for "chats per ad".</summary>
+    public string? AdSourceId { get; set; }
+
+    /// <summary>The ad's headline, as the customer saw it.</summary>
+    public string? AdHeadline { get; set; }
+
+    /// <summary>Link to the ad or post on Facebook/Instagram.</summary>
+    public string? AdSourceUrl { get; set; }
+
+    /// <summary>Click id Meta issues per ad tap; needed later to send conversions back to Meta.</summary>
+    public string? AdCtwaClid { get; set; }
+
+    /// <summary>UTC time the latest ad-referred message arrived.</summary>
+    public DateTime? AdReferredAt { get; set; }
+
     public Contact Contact { get; set; } = null!;
     public WabaConnection WabaConnection { get; set; } = null!;
 }

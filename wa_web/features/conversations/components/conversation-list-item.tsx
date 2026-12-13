@@ -8,6 +8,7 @@ import { useConversationStore } from "@/features/conversations/store/conversatio
 import { useMarkConversationRead } from "@/features/conversations/hooks/use-conversations";
 import { initials, formatListTime, avatarTone } from "./format";
 import { Button } from "@/components/ui/button";
+import { AdSourceBadge, OwnerAvatar, TagChip } from "./team-inbox";
 
 export function ConversationListItem({
   conversation,
@@ -27,6 +28,7 @@ export function ConversationListItem({
   const preview = conversation.lastMessageBody ?? "No messages yet";
   const handedOver = conversation.botState === "Paused" && !conversation.botPausedByAgent;
   const name = conversation.contactName || conversation.contactPhone;
+  const tags = conversation.tags ?? [];
 
   const onClick = () => {
     select(conversation);
@@ -74,6 +76,8 @@ export function ConversationListItem({
             </span>
 
             <span className="flex shrink-0 items-center gap-1.5">
+              <AdSourceBadge ad={conversation.ad} compact />
+              <OwnerAvatar assignedUserId={conversation.assignedUserId} />
               {botOn && handedOver && (
                 <span title="The bot handed this chat to your team" className="text-amber-600">
                   <Hand className="size-3.5" />
@@ -91,6 +95,14 @@ export function ConversationListItem({
               )}
             </span>
           </div>
+          {tags.length > 0 && (
+            <div className="mt-1 flex min-w-0 items-center gap-1 overflow-hidden">
+              {tags.slice(0, 3).map((t) => (
+                <TagChip key={t} tag={t} className="h-4 px-1.5 text-[10px]" />
+              ))}
+              {tags.length > 3 && <span className="text-[10px] text-muted-foreground">+{tags.length - 3}</span>}
+            </div>
+          )}
         </div>
       </Button>
     </li>

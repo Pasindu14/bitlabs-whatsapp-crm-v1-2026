@@ -25,11 +25,35 @@ public class ConversationsController(IConversationService service, IIdempotencyS
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
+        [FromQuery] string? assigned = null,
+        [FromQuery] string? tag = null,
+        [FromQuery] bool fromAds = false,
         CancellationToken ct = default)
     {
-        var (items, total) = await service.GetPagedAsync(page, pageSize, search, ct);
+        var filter = new ConversationListFilter(assigned, tag, fromAds);
+        var (items, total) = await service.GetPagedAsync(page, pageSize, search, filter, ct);
         return Ok(ResponseHelper.Paged(items, page, pageSize, total, CorrelationId));
     }
+
+    /// <summary>GET /api/v1/conversations/assignees — team members a chat can be given to.</summary>
+    [HttpGet("assignees")]
+    public async Task<IActionResult> GetAssignees(CancellationToken ct)
+        => Ok(ResponseHelper.Ok(await service.GetAssigneesAsync(ct), CorrelationId));
+
+    /// <summary>GET /api/v1/conversations/tags — every tag in use in the company.</summary>
+    [HttpGet("tags")]
+    public async Task<IActionResult> GetTags(CancellationToken ct)
+        => Ok(ResponseHelper.Ok(await service.GetTagsAsync(ct), CorrelationId));
+
+    /// <summary>PUT /api/v1/conversations/{id}/assignee — assign to a team member, or unassign with null.</summary>
+    [HttpPut("{id:guid}/assignee")]
+    public async Task<IActionResult> Assign(Guid id, AssignConversationRequest request, CancellationToken ct)
+        => Ok(ResponseHelper.Ok(await service.AssignAsync(id, request.UserId, ct), CorrelationId));
+
+    /// <summary>PUT /api/v1/conversations/{id}/tags — replace the contact's tags.</summary>
+    [HttpPut("{id:guid}/tags")]
+    public async Task<IActionResult> SetTags(Guid id, SetConversationTagsRequest request, CancellationToken ct)
+        => Ok(ResponseHelper.Ok(await service.SetTagsAsync(id, request.Tags, ct), CorrelationId));
 
     /// <summary>GET /api/v1/conversations/{id} — a single conversation (404 if not visible).</summary>
     [HttpGet("{id:guid}")]

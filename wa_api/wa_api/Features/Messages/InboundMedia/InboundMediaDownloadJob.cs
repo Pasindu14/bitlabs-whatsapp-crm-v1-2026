@@ -92,7 +92,7 @@ public sealed class InboundMediaDownloadJob(
                 conv.WabaConnectionId, conv.WabaConnection.DisplayPhoneNumber, conv.Status,
                 conv.LastMessageAt, conv.LastMessageBody, conv.LastMessageDirection,
                 conv.UnreadCount, conv.WindowExpiresAt, conv.CreatedAt, conv.BotState, conv.BotResumesAt,
-                conv.BotPausedByUserId != null);
+                conv.BotPausedByUserId != null).WithTeamFields(conv, conv.Contact);
 
             var messageDto = new ConversationMessageResponse(
                 message.Id, message.ConversationId, message.Body, message.Direction, message.Status,

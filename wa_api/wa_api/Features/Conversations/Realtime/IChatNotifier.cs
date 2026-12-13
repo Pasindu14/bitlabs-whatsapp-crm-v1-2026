@@ -32,6 +32,13 @@ public interface IChatNotifier
         Guid companyId, ConversationResponse conversation, CancellationToken ct = default);
 
     /// <summary>
+    /// Pushes a "conversationUpdated" event when a chat's owner or tags change, so every open inbox moves it
+    /// between the Mine / Unassigned views live. Defaulted so test doubles needn't implement it.
+    /// </summary>
+    Task ConversationUpdatedAsync(
+        Guid companyId, ConversationResponse conversation, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>
     /// Pushes a "botTyping" event while the assistant is working on a reply, so the inbox shows that
     /// something is happening instead of dead air. A reply takes several seconds — the model call plus
     /// the deliberate read delay — which otherwise looks like nothing happened.

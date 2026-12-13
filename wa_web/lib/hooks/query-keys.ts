@@ -153,6 +153,9 @@ export const queryKeys = {
     list: (filters?: any) => [...queryKeys.conversations.lists(), filters] as const,
     detail: (id: string) => [...queryKeys.conversations.all, 'detail', id] as const,
     messages: (id: string) => [...queryKeys.conversations.all, 'messages', id] as const,
+    assignees: () => [...queryKeys.conversations.all, 'assignees'] as const,
+    tags: () => [...queryKeys.conversations.all, 'tags'] as const,
+    quickReplies: () => [...queryKeys.conversations.all, 'quick-replies'] as const,
   },
 
   // Campaigns (CompanyAdmin — bulk WhatsApp messaging campaigns)

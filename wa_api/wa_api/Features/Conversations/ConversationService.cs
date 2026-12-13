@@ -3,7 +3,9 @@ using wa_api.Features.Templates.Entities;
 using wa_api.Features.Templates;
 using Microsoft.EntityFrameworkCore;
 using wa_api.Common.Errors;
+using wa_api.Features.Auth;
 using wa_api.Features.Bot;
+using wa_api.Features.Contacts;
 using wa_api.Features.Contacts.Entities;
 using wa_api.Features.Conversations.Dtos;
 using wa_api.Features.Conversations.Entities;
@@ -36,7 +38,7 @@ public class ConversationService(
     private const int PreviewLength = 200;
 
     public async Task<(IReadOnlyList<ConversationResponse> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, string? search, CancellationToken ct = default)
+        int page, int pageSize, string? search, ConversationListFilter? filter = null, CancellationToken ct = default)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -51,6 +53,9 @@ public class ConversationService(
                 EF.Functions.ILike(c.Contact.Phone, term));
         }
 
+        if (filter is not null)
+            query = ApplyFilter(query, filter);
+
         query = query.OrderByDescending(c => c.LastMessageAt);
 
         var total = await query.CountAsync(ct);
@@ -62,7 +67,12 @@ public class ConversationService(
                 c.WabaConnectionId, c.WabaConnection.DisplayPhoneNumber,
                 c.Status, c.LastMessageAt, c.LastMessageBody, c.LastMessageDirection,
                 c.UnreadCount, c.WindowExpiresAt, c.CreatedAt, c.BotState, c.BotResumesAt,
-                c.BotPausedByUserId != null))
+                c.BotPausedByUserId != null,
+                c.AssignedUserId,
+                c.Contact.Tags,
+                c.AdSourceId != null || c.AdHeadline != null
+                    ? new ConversationAdSource(c.AdSourceType, c.AdSourceId, c.AdHeadline, c.AdSourceUrl, c.AdReferredAt)
+                    : null))
             .ToListAsync(ct);
 
         return (items, total);
@@ -77,7 +87,12 @@ public class ConversationService(
                 c.WabaConnectionId, c.WabaConnection.DisplayPhoneNumber,
                 c.Status, c.LastMessageAt, c.LastMessageBody, c.LastMessageDirection,
                 c.UnreadCount, c.WindowExpiresAt, c.CreatedAt, c.BotState, c.BotResumesAt,
-                c.BotPausedByUserId != null))
+                c.BotPausedByUserId != null,
+                c.AssignedUserId,
+                c.Contact.Tags,
+                c.AdSourceId != null || c.AdHeadline != null
+                    ? new ConversationAdSource(c.AdSourceType, c.AdSourceId, c.AdHeadline, c.AdSourceUrl, c.AdReferredAt)
+                    : null))
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Conversation", id);
 
@@ -139,6 +154,7 @@ public class ConversationService(
                 + "messages you (or by sending an approved template).");
 
         await PauseBotForTakeoverAsync(conversation, ct);
+        ClaimIfUnassigned(conversation);
 
         var message = await SendInThreadAsync(
             conversation, conversation.Contact, conversation.WabaConnection, body, ct);
@@ -215,6 +231,7 @@ public class ConversationService(
         if (string.IsNullOrWhiteSpace(safeName)) safeName = "file" + kind.Extension;
 
         await PauseBotForTakeoverAsync(conversation, ct);
+        ClaimIfUnassigned(conversation);
 
         // Upload first: a refusal here leaves no message row, no quota spent and nothing to clean up.
         var metaMediaId = await mediaUploader.UploadAsync(conversation.WabaConnection, data, mime, safeName, ct);
@@ -296,6 +313,146 @@ public class ConversationService(
             // Realtime is a convenience; the state is already committed.
         }
 
+        return response;
+    }
+
+    // ── Team inbox: assignment + tags ──────────────────────────────────────
+
+    private IQueryable<Conversation> ApplyFilter(IQueryable<Conversation> query, ConversationListFilter filter)
+    {
+        var assigned = filter.Assigned?.Trim();
+        if (string.Equals(assigned, "unassigned", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(c => c.AssignedUserId == null);
+        else if (string.Equals(assigned, "me", StringComparison.OrdinalIgnoreCase))
+        {
+            // No user (shouldn't happen behind [Authorize]) → an empty "mine", never everyone's chats.
+            var me = CurrentUserId() ?? Guid.Empty;
+            query = query.Where(c => c.AssignedUserId == me);
+        }
+        else if (Guid.TryParse(assigned, out var userId))
+            query = query.Where(c => c.AssignedUserId == userId);
+
+        if (!string.IsNullOrWhiteSpace(filter.Tag))
+        {
+            // Exact match: SetTagsAsync folds every spelling onto the company's first one, so "lead" and
+            // "Lead" are the same stored tag — and an exact array match can use the GIN index.
+            var tag = filter.Tag.Trim();
+            query = query.Where(c => c.Contact.Tags.Contains(tag));
+        }
+
+        if (filter.FromAds)
+            query = query.Where(c => c.AdSourceId != null || c.AdHeadline != null);
+
+        return query;
+    }
+
+    /// <summary>
+    /// The first person to answer an unassigned chat owns it — so "Mine" fills itself without anyone having
+    /// to remember to click Assign. Never steals a chat someone else already owns.
+    /// </summary>
+    private void ClaimIfUnassigned(Conversation conversation)
+    {
+        if (conversation.AssignedUserId is not null) return;
+        if (CurrentUserId() is not { } me) return;
+
+        conversation.AssignedUserId = me;
+        conversation.AssignedAt = DateTime.UtcNow;
+    }
+
+    public async Task<ConversationResponse> AssignAsync(Guid conversationId, Guid? userId, CancellationToken ct = default)
+    {
+        var conversation = await db.Conversations
+            .Include(c => c.Contact)
+            .Include(c => c.WabaConnection)
+            .FirstOrDefaultAsync(c => c.Id == conversationId, ct)
+            ?? throw new NotFoundException("Conversation", conversationId);
+
+        if (userId is { } id)
+        {
+            // Users carry no tenant filter, so scope by hand: only an active member of THIS company.
+            var companyId = conversation.CompanyId;
+            var valid = await db.Users.AnyAsync(u =>
+                u.Id == id && u.CompanyId == companyId && u.IsActive
+                && (u.Role == UserRole.CompanyAdmin || u.Role == UserRole.Agent), ct);
+            if (!valid)
+                throw new BusinessRuleException("ASSIGNEE_INVALID", "Pick an active member of your team.");
+        }
+
+        if (conversation.AssignedUserId == userId)
+            return MapConversation(conversation, conversation.Contact, conversation.WabaConnection);
+
+        conversation.AssignedUserId = userId;
+        conversation.AssignedAt = userId is null ? null : DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        return await PushUpdatedAsync(conversation, ct);
+    }
+
+    public async Task<ConversationResponse> SetTagsAsync(
+        Guid conversationId, IEnumerable<string> tags, CancellationToken ct = default)
+    {
+        var conversation = await db.Conversations
+            .Include(c => c.Contact)
+            .Include(c => c.WabaConnection)
+            .FirstOrDefaultAsync(c => c.Id == conversationId, ct)
+            ?? throw new NotFoundException("Conversation", conversationId);
+
+        var cleaned = ContactTags.Normalize(tags);
+
+        // Fold each tag onto the spelling the company already uses, so "lead" typed today matches the
+        // "Lead" chips from last week and the filter finds both.
+        var existing = await GetTagsAsync(ct);
+        var canonical = existing.ToDictionary(t => t, StringComparer.OrdinalIgnoreCase);
+        conversation.Contact.Tags = cleaned
+            .Select(t => canonical.TryGetValue(t, out var known) ? known : t)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        await db.SaveChangesAsync(ct);
+        return await PushUpdatedAsync(conversation, ct);
+    }
+
+    public async Task<IReadOnlyList<string>> GetTagsAsync(CancellationToken ct = default)
+    {
+        // Only tagged contacts come back (cardinality > 0), a small slice of the table; the flattening and
+        // de-duplication happen here because EF 8 can't translate SelectMany over a text[] column.
+        var arrays = await TaggedContactsQuery(db).ToListAsync(ct);
+        return arrays
+            .SelectMany(t => t)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Take(500)
+            .ToList();
+    }
+
+    /// <summary>The tag arrays of every tagged contact in the tenant. Public for the SQL-translation test.</summary>
+    public static IQueryable<List<string>> TaggedContactsQuery(AppDbContext db) =>
+        db.Contacts.AsNoTracking().Where(c => c.Tags.Count > 0).Select(c => c.Tags);
+
+    public async Task<IReadOnlyList<AssigneeResponse>> GetAssigneesAsync(CancellationToken ct = default)
+    {
+        if (db.Tenant.CompanyId is not { } companyId) return [];
+
+        // Inactive members are included (flagged) so a chat still owned by someone who left shows their
+        // name instead of a blank; the picker only offers the active ones.
+        return await db.Users.AsNoTracking()
+            .Where(u => u.CompanyId == companyId && (u.Role == UserRole.CompanyAdmin || u.Role == UserRole.Agent))
+            .OrderBy(u => u.FullName)
+            .Select(u => new AssigneeResponse(u.Id, u.FullName, u.Role.ToString(), u.IsActive))
+            .ToListAsync(ct);
+    }
+
+    private async Task<ConversationResponse> PushUpdatedAsync(Conversation conversation, CancellationToken ct)
+    {
+        var response = MapConversation(conversation, conversation.Contact, conversation.WabaConnection);
+        try
+        {
+            await notifier.ConversationUpdatedAsync(conversation.CompanyId, response, ct);
+        }
+        catch (Exception)
+        {
+            // Realtime is a convenience; the change is already committed.
+        }
         return response;
     }
 
@@ -553,12 +710,12 @@ public class ConversationService(
 
     // ── Mapping ────────────────────────────────────────────────────────────
     // In-memory map for the realtime push (entities already loaded, so no SQL translation needed).
-    private static ConversationResponse MapConversation(Conversation c, Contact contact, WabaConnection waba) => new(
+    private static ConversationResponse MapConversation(Conversation c, Contact contact, WabaConnection waba) => new ConversationResponse(
         c.Id, c.ContactId, contact.Name, contact.Phone,
         c.WabaConnectionId, waba.DisplayPhoneNumber,
         c.Status, c.LastMessageAt, c.LastMessageBody, c.LastMessageDirection,
         c.UnreadCount, c.WindowExpiresAt, c.CreatedAt, c.BotState, c.BotResumesAt,
-        c.BotPausedByUserId != null);
+        c.BotPausedByUserId != null).WithTeamFields(c, contact);
 
     private static ConversationMessageResponse MapMessage(Message m) => new(
         m.Id, m.ConversationId, m.Body, m.Direction, m.Status,

@@ -2,9 +2,11 @@ import client, { type ApiSuccessBody, createIdempotencyKey } from "@/lib/api/cli
 import { executeService } from "@/lib/services/wrapper";
 import type { PaginatedResponse } from "@/lib/types/actions";
 import type {
+  Assignee,
   Conversation,
   ConversationListParams,
   ConversationMessage,
+  QuickReply,
 } from "@/features/conversations/types";
 
 function toPaginated<T>(
@@ -35,6 +37,9 @@ export const ConversationService = {
             page: params.page,
             pageSize: params.pageSize,
             search: params.search || undefined,
+            assigned: params.assigned || undefined,
+            tag: params.tag || undefined,
+            fromAds: params.fromAds || undefined,
           },
         });
         return toPaginated(res.data.data ?? [], res.data.pagination, params);
@@ -125,6 +130,41 @@ export const ConversationService = {
     );
   },
 
+  /** Gives the chat to a team member, or unassigns it (null). */
+  async assign(conversationId: string, userId: string | null): Promise<Conversation> {
+    return executeService({ context: "ConversationService", method: "assign" }, async () => {
+      const res = await client.put<ApiSuccessBody<Conversation>>(
+        `/api/v1/conversations/${conversationId}/assignee`,
+        { userId },
+      );
+      return res.data.data;
+    });
+  },
+
+  /** Replaces the chat's contact's tags. */
+  async setTags(conversationId: string, tags: string[]): Promise<Conversation> {
+    return executeService({ context: "ConversationService", method: "setTags" }, async () => {
+      const res = await client.put<ApiSuccessBody<Conversation>>(`/api/v1/conversations/${conversationId}/tags`, {
+        tags,
+      });
+      return res.data.data;
+    });
+  },
+
+  async getAssignees(): Promise<Assignee[]> {
+    return executeService({ context: "ConversationService", method: "getAssignees" }, async () => {
+      const res = await client.get<ApiSuccessBody<Assignee[]>>("/api/v1/conversations/assignees");
+      return res.data.data ?? [];
+    });
+  },
+
+  async getTags(): Promise<string[]> {
+    return executeService({ context: "ConversationService", method: "getTags" }, async () => {
+      const res = await client.get<ApiSuccessBody<string[]>>("/api/v1/conversations/tags");
+      return res.data.data ?? [];
+    });
+  },
+
   async deleteMessage(conversationId: string, messageId: string): Promise<void> {
     return executeService(
       { context: "ConversationService", method: "deleteMessage" },
@@ -134,5 +174,34 @@ export const ConversationService = {
         );
       },
     );
+  },
+};
+
+export const QuickReplyService = {
+  async getAll(): Promise<QuickReply[]> {
+    return executeService({ context: "QuickReplyService", method: "getAll" }, async () => {
+      const res = await client.get<ApiSuccessBody<QuickReply[]>>("/api/v1/quick-replies");
+      return res.data.data ?? [];
+    });
+  },
+
+  async create(input: { shortcut: string; body: string }): Promise<QuickReply> {
+    return executeService({ context: "QuickReplyService", method: "create" }, async () => {
+      const res = await client.post<ApiSuccessBody<QuickReply>>("/api/v1/quick-replies", input);
+      return res.data.data;
+    });
+  },
+
+  async update(id: string, input: { shortcut: string; body: string }): Promise<QuickReply> {
+    return executeService({ context: "QuickReplyService", method: "update" }, async () => {
+      const res = await client.put<ApiSuccessBody<QuickReply>>(`/api/v1/quick-replies/${id}`, input);
+      return res.data.data;
+    });
+  },
+
+  async remove(id: string): Promise<void> {
+    return executeService({ context: "QuickReplyService", method: "remove" }, async () => {
+      await client.delete<ApiSuccessBody<unknown>>(`/api/v1/quick-replies/${id}`);
+    });
   },
 };

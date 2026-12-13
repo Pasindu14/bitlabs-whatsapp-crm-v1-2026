@@ -25,6 +25,41 @@ export interface Conversation {
   botResumesAt: string | null;
   /** True when a person paused the bot here; false when the bot handed the chat over itself. */
   botPausedByAgent: boolean;
+  /** Team member who owns the chat; null when unassigned. Resolve the name with `useAssignees`. */
+  assignedUserId?: string | null;
+  /** The contact's labels. Null on a realtime push that didn't load them — keep the ones already shown. */
+  tags?: string[] | null;
+  /** The Click-to-WhatsApp ad or boosted post the chat came from. */
+  ad?: ConversationAd | null;
+}
+
+export interface ConversationAd {
+  sourceType: string | null;
+  sourceId: string | null;
+  headline: string | null;
+  sourceUrl: string | null;
+  referredAt: string | null;
+}
+
+/** A team member a chat can be assigned to. Inactive members are listed so old owners keep their name. */
+export interface Assignee {
+  id: string;
+  fullName: string;
+  role: string;
+  isActive: boolean;
+}
+
+/** A saved reply, inserted into the composer with `/shortcut`. */
+export interface QuickReply {
+  id: string;
+  shortcut: string;
+  body: string;
+  updatedAt: string;
+}
+
+/** Payload of the SignalR "conversationUpdated" event — owner or tags changed. */
+export interface ConversationUpdatedEvent {
+  conversation: Conversation;
 }
 
 /** A single message inside a thread. */
@@ -52,7 +87,15 @@ export interface ConversationMessage {
   mediaFileName?: string | null;
 }
 
-export interface ConversationListParams {
+/** Server-side inbox filters (unread / needs-you stay client-side on the loaded page). */
+export interface ConversationFilters {
+  /** "me", "unassigned", or a user id. */
+  assigned?: string;
+  tag?: string;
+  fromAds?: boolean;
+}
+
+export interface ConversationListParams extends ConversationFilters {
   page: number;
   pageSize: number;
   search?: string;

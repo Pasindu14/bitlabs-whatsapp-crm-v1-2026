@@ -13,6 +13,7 @@ using wa_api.Features.Conversations.Entities;
 using wa_api.Features.Messages.Entities;
 using wa_api.Features.Packages.Entities;
 using wa_api.Features.Plans.Entities;
+using wa_api.Features.QuickReplies;
 using wa_api.Features.Subscriptions.Entities;
 using wa_api.Features.Templates.Entities;
 using wa_api.Features.Billing.Entities;
@@ -66,6 +67,7 @@ public class AppDbContext(
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<MessageMedia> MessageMedia => Set<MessageMedia>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<QuickReply> QuickReplies => Set<QuickReply>();
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<MessagePackage> MessagePackages => Set<MessagePackage>();
@@ -235,6 +237,12 @@ public class AppDbContext(
             // index also makes Excel re-import safe (upsert by CompanyId + Phone).
             e.HasIndex(x => new { x.CompanyId, x.Phone }).IsUnique();
             e.HasIndex(x => x.CompanyId);
+            // Team labels (text[]). GIN so "chats tagged X" stays an index lookup as contact counts grow.
+            e.Property(x => x.Tags)
+                .HasColumnType("text[]")
+                .IsRequired()
+                .HasDefaultValueSql("'{}'::text[]");
+            e.HasIndex(x => x.Tags, "IX_Contacts_Tags").HasMethod("gin");
             e.HasOne<Company>()
                 .WithMany()
                 .HasForeignKey(x => x.CompanyId)
@@ -379,6 +387,16 @@ public class AppDbContext(
             e.HasIndex(x => x.CompanyId);
             e.HasIndex(x => x.ContactId);
             e.HasIndex(x => new { x.CompanyId, x.LastMessageAt });   // inbox sort within a tenant
+            // "Mine" / "Unassigned" inbox filters, within a tenant.
+            e.HasIndex(x => new { x.CompanyId, x.AssignedUserId }, "IX_Conversations_Assignee");
+            e.Property(x => x.AdSourceType).HasMaxLength(20);
+            e.Property(x => x.AdSourceId).HasMaxLength(64);
+            e.Property(x => x.AdHeadline).HasMaxLength(300);
+            e.Property(x => x.AdSourceUrl).HasMaxLength(1000);
+            e.Property(x => x.AdCtwaClid).HasMaxLength(256);
+            // "Chats from ads" filter and per-ad counts; partial, since most chats never came from an ad.
+            e.HasIndex(x => new { x.CompanyId, x.AdSourceId }, "IX_Conversations_AdSource")
+                .HasFilter("\"AdSourceId\" IS NOT NULL");
 
             // One OPEN conversation per (company, contact, WABA number). Partial-unique mirrors the
             // Subscriptions "active" index: Status is stored as text, so the filter is on 'Open'.
@@ -930,6 +948,20 @@ public class AppDbContext(
             // query, so a plain tenant index is exactly the access pattern.
             e.HasIndex(x => new { x.CompanyId, x.DayOfWeek });
 
+            e.HasOne<Company>()
+                .WithMany()
+                .HasForeignKey(x => x.CompanyId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasQueryFilter(x => _tenant.IsSuperAdmin || x.CompanyId == _tenant.CompanyId);
+        });
+
+        modelBuilder.Entity<QuickReply>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Shortcut).IsRequired().HasMaxLength(32);
+            e.Property(x => x.Body).IsRequired().HasMaxLength(4096);
+            e.HasIndex(x => new { x.CompanyId, x.Shortcut }, "UX_QuickReplies_Shortcut").IsUnique();
             e.HasOne<Company>()
                 .WithMany()
                 .HasForeignKey(x => x.CompanyId)

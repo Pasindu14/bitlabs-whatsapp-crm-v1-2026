@@ -76,4 +76,11 @@ public class Contact : BaseEntity, ITenantEntity
 
     /// <summary>UTC timestamp when this contact was first marked not on WhatsApp. Null while still valid.</summary>
     public DateTime? WhatsAppInvalidAt { get; set; }
+
+    /// <summary>
+    /// Free-form labels the team puts on this customer ("Lead", "Paid", "Follow-up"). Postgres <c>text[]</c>.
+    /// On the contact, not the conversation: a label describes the person, so it follows them across numbers
+    /// and threads. Normalised by <c>ContactTags.Normalize</c> (trimmed, de-duplicated, capped).
+    /// </summary>
+    public List<string> Tags { get; set; } = [];
 }

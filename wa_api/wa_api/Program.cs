@@ -26,11 +26,29 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     // ── Logging ───────────────────────────────────────────────────────────
-    builder.Host.UseSerilog((context, configuration) => configuration
-        .ReadFrom.Configuration(context.Configuration)
-        .Enrich.FromLogContext()
-        .WriteTo.Console()
-        .WriteTo.Sink(new InMemoryLogSink(InMemoryLogBuffer.Instance)));
+    builder.Host.UseSerilog((context, configuration) =>
+    {
+        configuration
+            .ReadFrom.Configuration(context.Configuration)
+            .Enrich.FromLogContext()
+            .WriteTo.Console()
+            .WriteTo.Sink(new InMemoryLogSink(InMemoryLogBuffer.Instance));
+
+        // Console logs live inside the container and vanish when a deploy recreates it, so in prod we also
+        // write daily files to a Docker volume (Logs__Path). Unset locally, so dev writes no files.
+        var logPath = context.Configuration["Logs:Path"];
+        if (!string.IsNullOrWhiteSpace(logPath))
+        {
+            var retainDays = context.Configuration.GetValue("Logs:RetainDays", 30);
+            configuration.WriteTo.File(
+                Path.Combine(logPath, "api-.log"),
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: retainDays,
+                fileSizeLimitBytes: 200L * 1024 * 1024, // cap one day's file; spills to api-YYYYMMDD_001.log
+                rollOnFileSizeLimit: true,
+                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}");
+        }
+    });
 
     builder.Services.AddSingleton(InMemoryLogBuffer.Instance);
 
@@ -239,6 +257,7 @@ try
     builder.Services.AddScoped<wa_api.Features.Messages.OutboundMedia.IWabaMediaUploader, wa_api.Features.Messages.OutboundMedia.WabaMediaUploader>();
     builder.Services.AddTransient<wa_api.Features.Messages.OutboundMedia.MediaRetentionJob>();
     builder.Services.AddScoped<wa_api.Features.Conversations.IConversationService, wa_api.Features.Conversations.ConversationService>();
+    builder.Services.AddScoped<wa_api.Features.QuickReplies.IQuickReplyService, wa_api.Features.QuickReplies.QuickReplyService>();
     builder.Services.AddScoped<wa_api.Features.Conversations.Realtime.IChatNotifier, wa_api.Features.Conversations.Realtime.ChatNotifier>();
 
     // ── Real-time chat (SignalR) ───────────────────────────────────────────

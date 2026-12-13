@@ -184,6 +184,8 @@ public sealed class WebhookInboundMessage
     [JsonPropertyName("text")] public WebhookText? Text { get; set; }
     [JsonPropertyName("button")] public WebhookButton? Button { get; set; }            // tap on a template quick-reply button
     [JsonPropertyName("interactive")] public WebhookInteractive? Interactive { get; set; } // reply to an interactive message
+    /// <summary>Present on the first message after the customer tapped a Click-to-WhatsApp ad or boosted post.</summary>
+    [JsonPropertyName("referral")] public WebhookReferral? Referral { get; set; }
 
     // ── Media messages ───────────────────────────────────────────────────────
     // Meta never sends the bytes inline — each node carries an opaque media `id` that must be resolved to a
@@ -213,6 +215,20 @@ public sealed class WebhookMedia
     [JsonPropertyName("caption")] public string? Caption { get; set; }   // image / video / document
     [JsonPropertyName("filename")] public string? Filename { get; set; } // document
     [JsonPropertyName("voice")] public bool? Voice { get; set; }         // audio: true when a voice note
+}
+
+/// <summary>
+/// Click-to-WhatsApp attribution Meta adds to an inbound message. Every field is optional in practice — a boosted
+/// post has no headline, and older payloads lack <c>ctwa_clid</c>.
+/// </summary>
+public sealed class WebhookReferral
+{
+    [JsonPropertyName("source_url")] public string? SourceUrl { get; set; }
+    [JsonPropertyName("source_id")] public string? SourceId { get; set; }
+    [JsonPropertyName("source_type")] public string? SourceType { get; set; }   // "ad" | "post"
+    [JsonPropertyName("headline")] public string? Headline { get; set; }
+    [JsonPropertyName("body")] public string? Body { get; set; }
+    [JsonPropertyName("ctwa_clid")] public string? CtwaClid { get; set; }
 }
 
 public sealed class WebhookText

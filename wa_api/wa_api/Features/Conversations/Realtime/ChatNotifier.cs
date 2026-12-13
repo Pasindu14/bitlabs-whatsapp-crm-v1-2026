@@ -30,6 +30,12 @@ public sealed class ChatNotifier(IHubContext<ChatHub> hub) : IChatNotifier
             .Group(ChatHub.GroupFor(companyId))
             .SendAsync("botStateChanged", new { conversation }, ct);
 
+    public Task ConversationUpdatedAsync(
+        Guid companyId, ConversationResponse conversation, CancellationToken ct = default)
+        => hub.Clients
+            .Group(ChatHub.GroupFor(companyId))
+            .SendAsync("conversationUpdated", new { conversation }, ct);
+
     public Task BotTypingAsync(
         Guid companyId, Guid conversationId, bool isTyping, CancellationToken ct = default)
         => hub.Clients

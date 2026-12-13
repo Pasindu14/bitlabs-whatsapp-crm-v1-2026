@@ -9,10 +9,24 @@ import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useDebounce } from "@/hooks/use-debounce";
-import { useConversations } from "@/features/conversations/hooks/use-conversations";
+import {
+  useAssignees,
+  useConversations,
+  useConversationTags,
+} from "@/features/conversations/hooks/use-conversations";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useConversationStore } from "@/features/conversations/store/conversation-store";
 import { useBotAccess } from "@/features/bot/hooks/use-bot-access";
-import type { Conversation } from "@/features/conversations/types";
+import type { Conversation, ConversationFilters } from "@/features/conversations/types";
 import { ConversationListItem } from "./conversation-list-item";
 import { NewConversationDialog } from "./new-conversation-dialog";
 import { useOpenFromQuery } from "@/lib/hooks/use-open-from-query";
@@ -25,7 +39,18 @@ const needsYou = (c: Conversation) => c.botState === "Paused" && !c.botPausedByA
 export function ConversationList() {
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 300);
-  const { data: conversations, isLoading, isError } = useConversations(debounced);
+  const [owner, setOwner] = useState(ANY);
+  const [source, setSource] = useState(ANY);
+  const serverFilters = useMemo<ConversationFilters>(
+    () => ({
+      assigned: owner === ANY ? undefined : owner,
+      fromAds: source === FROM_ADS || undefined,
+      tag: source !== ANY && source !== FROM_ADS ? source : undefined,
+    }),
+    [owner, source],
+  );
+  const { data: conversations, isLoading, isError } = useConversations(debounced, serverFilters);
+  const narrowed = owner !== ANY || source !== ANY;
   const selected = useConversationStore((s) => s.selected);
   const [composeOpen, setComposeOpen] = useState(false);
   useOpenFromQuery("new", useCallback(() => setComposeOpen(true), []));
@@ -99,6 +124,11 @@ export function ConversationList() {
           <FilterTab value="unread" label="Unread" count={counts.unread} tone="green" />
           {botOn && <FilterTab value="needs-you" label="Needs you" count={counts.needsYou} tone="amber" />}
         </ToggleGroup>
+
+        <div className="grid grid-cols-2 gap-2">
+          <OwnerFilter value={owner} onChange={setOwner} />
+          <SourceFilter value={source} onChange={setSource} />
+        </div>
       </div>
 
       <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block [&_[data-slot=scroll-area-viewport]>div]:!min-w-0">
@@ -111,7 +141,7 @@ export function ConversationList() {
             Conversations couldn&apos;t load. Refresh the page to try again.
           </p>
         ) : visible.length === 0 ? (
-          <EmptyList filter={filter} searching={!!debounced} onNew={() => setComposeOpen(true)} />
+          <EmptyList filter={filter} searching={!!debounced || narrowed} onNew={() => setComposeOpen(true)} />
         ) : (
           <ul className="flex w-full min-w-0 flex-col gap-0.5 px-2 pb-3">
             {visible.map((c) => (
@@ -123,6 +153,73 @@ export function ConversationList() {
 
       <NewConversationDialog open={composeOpen} onOpenChange={setComposeOpen} />
     </div>
+  );
+}
+
+/** Select items can't have an empty value, so "no filter" needs a stand-in. */
+const ANY = "__any__";
+const FROM_ADS = "__ads__";
+
+const filterTrigger = "w-full rounded-lg bg-card text-xs dark:bg-input/30";
+
+/** Who owns the chat: anyone, me, nobody, or a named member. Filtered on the server. */
+function OwnerFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { data: assignees } = useAssignees();
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={filterTrigger} aria-label="Filter by owner">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ANY}>Everyone&apos;s chats</SelectItem>
+        <SelectItem value="me">Assigned to me</SelectItem>
+        <SelectItem value="unassigned">Unassigned</SelectItem>
+        {(assignees ?? []).some((a) => a.isActive) && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>Team</SelectLabel>
+              {(assignees ?? [])
+                .filter((a) => a.isActive)
+                .map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.fullName}
+                  </SelectItem>
+                ))}
+            </SelectGroup>
+          </>
+        )}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Where the chat came from (an ad) or how the team labelled it. Filtered on the server. */
+function SourceFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { data: tags } = useConversationTags();
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={filterTrigger} aria-label="Filter by tag or source">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ANY}>All tags</SelectItem>
+        <SelectItem value={FROM_ADS}>From Meta ads</SelectItem>
+        {(tags ?? []).length > 0 && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>Tags</SelectLabel>
+              {(tags ?? []).map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        )}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -159,7 +256,7 @@ function FilterTab({
 
 function EmptyList({ filter, searching, onNew }: { filter: Filter; searching: boolean; onNew: () => void }) {
   const text = searching
-    ? "No chats match that name or number."
+    ? "No chats match these filters."
     : filter === "unread"
       ? "Nothing unread. New messages show up here first."
       : filter === "needs-you"

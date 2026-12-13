@@ -25,6 +25,7 @@ import type { ConversationBotState } from "@/features/conversations/types";
 import { useBotAccess } from "@/features/bot/hooks/use-bot-access";
 import { MessageBubble } from "./message-bubble";
 import { MessageComposer } from "./message-composer";
+import { ConversationDetailsBar } from "./team-inbox";
 import { initials, formatDayDivider, sameDay, displayPhone, avatarTone, windowLeft } from "./format";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
@@ -96,6 +97,8 @@ export function MessageThread() {
           {left ? `Reply window: ${left}` : "Reply window closed"}
         </span>
       </div>
+
+      <ConversationDetailsBar conversation={selected} />
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="mx-auto w-full max-w-3xl px-3 sm:px-6">

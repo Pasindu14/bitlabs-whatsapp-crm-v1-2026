@@ -11,6 +11,7 @@ import type {
   BotTypingEvent,
   ChatEvent,
   ConversationMessage,
+  ConversationUpdatedEvent,
   MessageDeletedEvent,
   MessageStatusEvent,
 } from "@/features/conversations/types";
@@ -69,6 +70,13 @@ export function useChatHub(apiUrl: string) {
     // two agents do not start typing over each other.
     connection.on("botStateChanged", (event: BotStateChangedEvent) => {
       qc.invalidateQueries({ queryKey: queryKeys.conversations.lists() });
+      if (event?.conversation) useConversationStore.getState().patchSelected(event.conversation);
+    });
+
+    // Someone assigned the chat or changed its tags — move it between Mine / Unassigned live.
+    connection.on("conversationUpdated", (event: ConversationUpdatedEvent) => {
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.lists() });
+      qc.invalidateQueries({ queryKey: queryKeys.conversations.tags() });
       if (event?.conversation) useConversationStore.getState().patchSelected(event.conversation);
     });
 
