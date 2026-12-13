@@ -187,9 +187,17 @@ export function SignInShowcase() {
           <span className="text-[3rem] font-medium tracking-tight [@media(max-height:860px)]:text-[2.5rem]">Growchat</span>
         </div>
         {/* Text only, no Meta logo: Meta's brand rules don't allow partners to use it as a badge. */}
-        <span className="flex items-center gap-2 rounded-full bg-white/12 px-4 py-1.5 text-[15px] font-medium ring-1 ring-white/30 backdrop-blur-sm xl:text-[16px] [@media(max-height:860px)]:py-1 [@media(max-height:860px)]:text-[14px]">
-          <BadgeCheck className="size-5 shrink-0 text-[#7ee2a8]" aria-hidden />
-          Approved Meta Tech Provider
+        {/* Fades in after the logo, then a soft halo pulse and a light sweep keep drawing the eye. */}
+        <span
+          className={cn(
+            s.tp,
+            "relative flex items-center gap-2.5 rounded-full px-6 py-2.5 text-[19px] font-semibold tracking-tight xl:text-[21px]",
+            "[@media(max-height:860px)]:px-5 [@media(max-height:860px)]:py-2 [@media(max-height:860px)]:text-[17px]",
+          )}
+        >
+          <span aria-hidden className={cn(s.tpShine, "absolute inset-0 overflow-hidden rounded-full")} />
+          <BadgeCheck className={cn(s.tpIcon, "relative size-7 shrink-0 [@media(max-height:860px)]:size-6")} aria-hidden />
+          <span className="relative">Approved Meta Tech Provider</span>
         </span>
       </div>
 

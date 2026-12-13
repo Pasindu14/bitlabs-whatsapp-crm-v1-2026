@@ -198,6 +198,49 @@
 .meta { color: var(--ink-soft); }
 .bot { color: var(--bot); font-weight: 500; }
 
+/* "Approved Meta Tech Provider" badge: enters after the logo, then pulses a halo and sweeps a light
+   across itself. Only transform/opacity animate (no filters), so it stays cheap on phones. */
+.tp {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.4), 0 10px 30px -12px rgb(0 0 0 / 0.45);
+  color: #ffffff;
+  opacity: 0;
+  transform: translateY(8px) scale(0.9);
+  animation: tpIn 700ms 350ms cubic-bezier(0.2, 0.9, 0.3, 1.25) forwards;
+}
+.tp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px #7ee2a8;
+  opacity: 0;
+  animation: tpHalo 2.6s 1.2s ease-out infinite;
+  pointer-events: none;
+}
+.tpShine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  transform: translateX(-120%);
+  animation: tpShine 3.2s 1.4s ease-in-out infinite;
+}
+.tpIcon { color: #7ee2a8; transform: scale(0); animation: tpPop 450ms 800ms cubic-bezier(0.3, 1.6, 0.5, 1) forwards; }
+@keyframes tpIn { to { opacity: 1; transform: none; } }
+@keyframes tpHalo {
+  0% { opacity: 0.9; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(1.18, 1.45); }
+}
+@keyframes tpShine {
+  0% { transform: translateX(-120%); }
+  45%, 100% { transform: translateX(300%); }
+}
+@keyframes tpPop { to { transform: scale(1); } }
+
 @media (prefers-reduced-motion: reduce) {
   .word, .bubble, .ticks > svg, .typing, .typing > span { animation: none !important; }
   .typing { display: none; }
@@ -210,6 +253,8 @@
   .word { color: var(--on-field); }
   .bubble { opacity: 1; transform: none; }
   .tRead { opacity: 1; }
+  .tp, .tpIcon { animation: none !important; opacity: 1; transform: none; }
+  .tp::before, .tpShine::after { animation: none !important; display: none; }
 }
 
 /* Shrinks the headline + cards block by viewport HEIGHT (on top of the cards' width zoom) so the sign-in
