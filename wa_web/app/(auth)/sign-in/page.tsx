@@ -46,8 +46,9 @@ export default function LoginPage() {
         </div>
 
         <div className="relative flex flex-col items-center gap-1.5 text-center text-[12px] leading-relaxed text-muted-foreground">
-          {/* Text only, no Meta logo: Meta's brand rules don't allow partners to use it as a badge. */}
-          <Badge variant="outline" className="mb-1 h-auto gap-1.5 border-primary/25 bg-card px-2.5 py-1 text-[12px] font-medium text-primary [&>svg]:size-3.5!">
+          {/* Text only, no Meta logo: Meta's brand rules don't allow partners to use it as a badge.
+              Phones only: on desktop it sits, larger, under the logo in the showcase panel. */}
+          <Badge variant="outline" className="mb-1 h-auto lg:hidden gap-1.5 border-primary/25 bg-card px-2.5 py-1 text-[12px] font-medium text-primary [&>svg]:size-3.5!">
             <BadgeCheck data-icon="inline-start" />
             Approved Meta Tech Provider
           </Badge>

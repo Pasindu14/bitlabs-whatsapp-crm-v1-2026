@@ -1,4 +1,4 @@
-import { SendHorizontal } from "lucide-react";
+import { BadgeCheck, SendHorizontal } from "lucide-react";
 import { BrandMark, DoubleTick } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
 import s from "./sign-in-showcase.module.css";
@@ -181,9 +181,16 @@ export function SignInShowcase() {
       {/* The brand's double tick, drawn huge and tone-on-tone behind everything. */}
       <DoubleTick className={s.watermark} />
 
-      <div className="relative flex items-center justify-center gap-5 self-center">
-        <BrandMark onDark className="size-21 [@media(max-height:860px)]:size-16" />
-        <span className="text-[3rem] font-medium tracking-tight [@media(max-height:860px)]:text-[2.5rem]">Growchat</span>
+      <div className="relative flex flex-col items-center gap-4 self-center [@media(max-height:860px)]:gap-3">
+        <div className="flex items-center justify-center gap-5">
+          <BrandMark onDark className="size-21 [@media(max-height:860px)]:size-16" />
+          <span className="text-[3rem] font-medium tracking-tight [@media(max-height:860px)]:text-[2.5rem]">Growchat</span>
+        </div>
+        {/* Text only, no Meta logo: Meta's brand rules don't allow partners to use it as a badge. */}
+        <span className="flex items-center gap-2 rounded-full bg-white/12 px-4 py-1.5 text-[15px] font-medium ring-1 ring-white/30 backdrop-blur-sm xl:text-[16px] [@media(max-height:860px)]:py-1 [@media(max-height:860px)]:text-[14px]">
+          <BadgeCheck className="size-5 shrink-0 text-[#7ee2a8]" aria-hidden />
+          Approved Meta Tech Provider
+        </span>
       </div>
 
       {/* Side by side at every desktop width. On narrower panels the cards are zoomed down (zoom
