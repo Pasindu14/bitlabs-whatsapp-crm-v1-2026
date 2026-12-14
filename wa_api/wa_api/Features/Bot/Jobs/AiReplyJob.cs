@@ -474,10 +474,12 @@ public sealed class AiReplyJob(
             // If they go quiet after this, the first step of the follow-up sequence. The job re-checks
             // every precondition on arrival and schedules the steps after it, so scheduling it
             // unconditionally here is safe and keeps the decision in one place.
+            // Nothing to schedule when the owner switched follow-ups (or every step) off.
             var silenceStartedUtc = DateTime.UtcNow;
-            jobs.Schedule<BotFollowUpJob>(
-                j => j.RunStepAsync(conversation.Id, 0, silenceStartedUtc, CancellationToken.None),
-                TimeSpan.FromMinutes(BotFollowUpJob.StepsFor(profile)[0].DelayMinutes));
+            if (BotFollowUpJob.StepsFor(profile) is { Count: > 0 } followUps)
+                jobs.Schedule<BotFollowUpJob>(
+                    j => j.RunStepAsync(conversation.Id, 0, silenceStartedUtc, CancellationToken.None),
+                    TimeSpan.FromMinutes(followUps[0].DelayMinutes));
 
             var outcome = plan.Booked ? AiReplyOutcome.Booked
                 : plan.HandedOff ? AiReplyOutcome.HandedOff

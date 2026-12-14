@@ -43,6 +43,8 @@ import { useApprovedTemplates } from "@/features/templates/hooks/use-templates";
 import type { SaveBotProfileInput } from "@/features/bot/schema/bot-schema";
 
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 
 /** A Select item cannot have an empty value, so "nothing picked" needs a stand-in. */
 const NO_TEMPLATE = "__none__";
@@ -67,14 +69,19 @@ const hours = (h: number) => h * 60;
  * "Save assistant". Within the window the assistant rewrites the script in its own words, so these are
  * written as the gist, not a verbatim message. Later steps still need the company's own approved template.
  */
-const PRESETS: { id: string; name: string; summary: string; steps: Omit<Step, "templateId" | "variableOverrides">[] }[] = [
+const PRESETS: {
+  id: string;
+  name: string;
+  summary: string;
+  steps: Omit<Step, "templateId" | "variableOverrides" | "enabled">[];
+}[] = [
   {
     id: "gentle",
     name: "Gentle check-in",
-    summary: "2 steps, same day and next day. No template needed.",
+    summary: "2 steps at 6 and 22 hours. No template needed.",
     steps: [
       {
-        delayMinutes: hours(4),
+        delayMinutes: hours(6),
         message: "Hi! Just checking you got everything you needed. Any questions I can help with?",
       },
       {
@@ -90,7 +97,7 @@ const PRESETS: { id: string; name: string; summary: string; steps: Omit<Step, "t
     summary: "4 steps over 5 days. Days 2 and 5 need a template.",
     steps: [
       {
-        delayMinutes: hours(2),
+        delayMinutes: hours(6),
         message: "Following up on your question — would you like me to book you in? I can check today's free times.",
       },
       {
@@ -160,10 +167,11 @@ export function FollowUpSteps({
   const steps = useWatch({ control, name: "followUpSteps" });
   const [pendingPreset, setPendingPreset] = useState<(typeof PRESETS)[number] | null>(null);
 
-  const skipped = (steps ?? []).filter((st) => needsTemplate(st) && !st.templateId).length;
+  const enabled = useWatch({ control, name: "followUpsEnabled" }) ?? true;
+  const skipped = (steps ?? []).filter((st) => st.enabled !== false && needsTemplate(st) && !st.templateId).length;
 
   const applyPreset = (preset: (typeof PRESETS)[number]) =>
-    replace(preset.steps.map((st) => ({ ...st, templateId: null, variableOverrides: [] })));
+    replace(preset.steps.map((st) => ({ ...st, templateId: null, variableOverrides: [], enabled: true })));
 
   const choosePreset = (preset: (typeof PRESETS)[number]) => {
     // Replacing someone's own steps without asking would throw away their wording.
@@ -187,8 +195,34 @@ export function FollowUpSteps({
       contentClassName="space-y-4"
       forceOpen={hasErrors}
     >
+      <Controller
+        control={control}
+        name="followUpsEnabled"
+        render={({ field: f }) => (
+          <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/30 px-3 py-2.5">
+            <div className="space-y-0.5">
+              <Label htmlFor="follow-ups-enabled" className="text-sm font-medium">
+                Send follow-ups
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {f.value === false
+                  ? "Off — a customer who goes quiet is never chased. Your steps stay saved."
+                  : "On — quiet customers get the steps below, in order."}
+              </p>
+            </div>
+            <Switch id="follow-ups-enabled" checked={f.value !== false} onCheckedChange={f.onChange} />
+          </div>
+        )}
+      />
+
       {fields.map((field, index) => (
-        <div key={field.id} className="space-y-2 rounded-lg border p-3">
+        <div
+          key={field.id}
+          className={cn(
+            "space-y-2 rounded-lg border p-3 transition-opacity",
+            (!enabled || steps?.[index]?.enabled === false) && "opacity-60",
+          )}
+        >
           <div className="flex items-end gap-3">
             <div className="w-40 space-y-1.5">
               <Label className="text-sm font-medium">Send after (hours)</Label>
@@ -211,11 +245,28 @@ export function FollowUpSteps({
                 )}
               />
             </div>
+            <Controller
+              control={control}
+              name={`followUpSteps.${index}.enabled`}
+              render={({ field: f }) => (
+                <div className="ml-auto flex items-center gap-2 pb-2">
+                  <Label htmlFor={`follow-up-${index}-enabled`} className="text-xs text-muted-foreground">
+                    {f.value === false ? "Off" : "On"}
+                  </Label>
+                  <Switch
+                    id={`follow-up-${index}-enabled`}
+                    size="sm"
+                    checked={f.value !== false}
+                    onCheckedChange={f.onChange}
+                    aria-label="Send this follow-up"
+                  />
+                </div>
+              )}
+            />
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="ml-auto"
               onClick={() => remove(index)}
               aria-label="Remove this follow-up"
             >
@@ -286,7 +337,7 @@ export function FollowUpSteps({
         <p className="text-xs text-destructive">{errors.followUpSteps.message}</p>
       )}
 
-      {skipped > 0 && (
+      {enabled && skipped > 0 && (
         <p className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {skipped === 1 ? "1 follow-up" : `${skipped} follow-ups`} past {FREE_TEXT_HOURS} hours{" "}
@@ -304,11 +355,13 @@ export function FollowUpSteps({
           onClick={() => {
             // Read the live values, not the field-array snapshot, so an edited delay is respected.
             const last = steps?.length ? (steps[steps.length - 1].delayMinutes ?? 0) : 0;
+            // Every 6 hours after the last step, starting at 6.
             append({
-              delayMinutes: last > 0 ? last + hours(24) : hours(6),
+              delayMinutes: last > 0 ? last + hours(6) : hours(6),
               message: "",
               templateId: null,
               variableOverrides: [],
+              enabled: true,
             });
           }}
         >

@@ -28,7 +28,9 @@ public record BotProfileResponse(
     int HandoffResumeMinutes,
     string? IndustryRules,
     bool BookingsEnabled,
-    int HumanReplyPauseMinutes
+    int HumanReplyPauseMinutes,
+    /// <summary>Master switch: off means no follow-ups at all.</summary>
+    bool FollowUpsEnabled = true
 );
 
 /// <summary>
@@ -41,7 +43,9 @@ public record BotFollowUpStepDto(
     /// <summary>The approved template used once this step falls outside the 24-hour window.</summary>
     Guid? TemplateId = null,
     /// <summary>Fixed values from {{2}} onward. Blank entries are resolved from the profile.</summary>
-    [MaxLength(10)] IReadOnlyList<string>? VariableOverrides = null
+    [MaxLength(10)] IReadOnlyList<string>? VariableOverrides = null,
+    /// <summary>False keeps the step saved but never sends it.</summary>
+    bool Enabled = true
 );
 
 /// <summary>
@@ -75,7 +79,9 @@ public record SaveBotProfileRequest(
     bool? BookingsEnabled = null,
     /// <summary>Minutes the bot pauses after a person replies (Growchat or the phone app). 0 = never
     /// pause. Null leaves the saved setting alone.</summary>
-    [Range(0, 10080)] int? HumanReplyPauseMinutes = null
+    [Range(0, 10080)] int? HumanReplyPauseMinutes = null,
+    /// <summary>Master switch for follow-ups. Null leaves the saved setting alone.</summary>
+    bool? FollowUpsEnabled = null
 );
 
 public record BotFaqResponse(

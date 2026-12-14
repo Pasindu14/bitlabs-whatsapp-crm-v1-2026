@@ -83,6 +83,8 @@ export interface BotProfile {
   bookingsEnabled: boolean;
   /** Minutes the bot stays quiet after a person replies, in Growchat or from the phone app. 0 = never pause. */
   humanReplyPauseMinutes: number;
+  /** Master switch for follow-ups. Off = no follow-ups at all. */
+  followUpsEnabled: boolean;
 }
 
 /** One follow-up step (mirrors wa_api BotFollowUpStepDto). Delay counts from the assistant's last reply. */
@@ -94,6 +96,8 @@ export interface BotFollowUpStep {
   templateId: string | null;
   /** Fixed values from {{2}} onward. Blank entries are filled from the business details. */
   variableOverrides: string[];
+  /** False keeps the step saved but never sends it. */
+  enabled: boolean;
 }
 
 /** One prepared answer (mirrors wa_api BotFaqResponse). */

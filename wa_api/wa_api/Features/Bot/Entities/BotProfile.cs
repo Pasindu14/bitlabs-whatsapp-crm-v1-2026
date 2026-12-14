@@ -80,6 +80,12 @@ public class BotProfile : BaseEntity, ITenantEntity
     public List<BotFollowUpStep> FollowUpSteps { get; set; } = [];
 
     /// <summary>
+    /// Master switch for follow-ups. Off means a quiet customer is never chased — not even the default
+    /// six-hour nudge. On by default, so existing companies keep the behaviour they had.
+    /// </summary>
+    public bool FollowUpsEnabled { get; set; } = true;
+
+    /// <summary>
     /// Hours of complete silence after which a paused thread goes back to the bot. Zero means never.
     /// <para>
     /// The safety net under every takeover: an agent who steps in and moves on leaves the thread paused,

@@ -135,7 +135,7 @@ public class BotPreviewService(
             business, timeZone.Id, TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone),
             ContactFirstName: null, Transcript: []);
 
-        var firstScript = BotFollowUpJob.StepsFor(profile)[0].Message;
+        var firstScript = BotFollowUpJob.StepsFor(profile).FirstOrDefault()?.Message;
         var followUp = turn with
         {
             IsFollowUp = true,

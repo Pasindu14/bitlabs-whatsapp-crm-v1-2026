@@ -699,4 +699,42 @@ public class BotFollowUpJobTests
         Assert.Equal(360, only.DelayMinutes);
         Assert.Empty(only.VariableOverrides);
     }
+
+    [Fact]
+    public void FollowUpsSwitchedOff_HaveNoSteps_NotEvenTheDefaultNudge()
+    {
+        Assert.Empty(BotFollowUpJob.StepsFor(new BotProfile { FollowUpsEnabled = false }));
+        Assert.Empty(BotFollowUpJob.StepsFor(new BotProfile
+        {
+            FollowUpsEnabled = false,
+            FollowUpSteps = [new BotFollowUpStep { DelayMinutes = 360, Message = "Hi" }],
+        }));
+    }
+
+    [Fact]
+    public void DisabledSteps_AreLeftOut_AndAllDisabledMeansNone()
+    {
+        var profile = new BotProfile
+        {
+            FollowUpSteps =
+            [
+                new BotFollowUpStep { DelayMinutes = 360, Message = "6h" },
+                new BotFollowUpStep { DelayMinutes = 1380, Message = "23h", Disabled = true },
+                new BotFollowUpStep { DelayMinutes = 4320, Message = "72h" },
+            ],
+        };
+
+        Assert.Equal(["6h", "72h"], BotFollowUpJob.StepsFor(profile).Select(s => s.Message));
+
+        foreach (var step in profile.FollowUpSteps) step.Disabled = true;
+        Assert.Empty(BotFollowUpJob.StepsFor(profile));   // switched off, not "fall back to the default nudge"
+    }
+
+    [Fact]
+    public void StepSavedBeforeTheSwitch_ReadsAsOn()
+    {
+        var profile = new BotProfile { FollowUpSteps = [new BotFollowUpStep { DelayMinutes = 360, Message = "Hi", Disabled = null }] };
+
+        Assert.Single(BotFollowUpJob.StepsFor(profile));
+    }
 }

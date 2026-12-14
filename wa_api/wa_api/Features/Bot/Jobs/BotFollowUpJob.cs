@@ -79,13 +79,17 @@ public sealed class BotFollowUpJob(
     public const int DefaultFollowUpMinutes = 6 * 60;
 
     /// <summary>
-    /// The steps this business's customers get. No configured sequence means one nudge after six hours
+    /// The steps this business's customers get. Empty when follow-ups are switched off, or when every
+    /// configured step is switched off. No configured sequence at all means one nudge after six hours
     /// with no script. Sorted by delay here rather than trusting stored order — a step index only means
     /// anything if every run of this job sees the same list in the same order.
     /// </summary>
     public static IReadOnlyList<BotFollowUpStep> StepsFor(BotProfile profile) =>
-        profile.FollowUpSteps is { Count: > 0 } steps
+        !profile.FollowUpsEnabled
+            ? []
+            : profile.FollowUpSteps is { Count: > 0 } steps
             ? [.. steps
+                .Where(s => s.Disabled != true)
                 .Select(s => new BotFollowUpStep
                 {
                     DelayMinutes = Math.Clamp(s.DelayMinutes, 1, MaxStepDelayMinutes),

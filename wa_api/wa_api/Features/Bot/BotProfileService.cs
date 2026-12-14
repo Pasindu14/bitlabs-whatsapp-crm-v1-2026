@@ -53,6 +53,7 @@ public class BotProfileService(AppDbContext db) : IBotProfileService
         if (request.IndustryRules is not null) profile.IndustryRules = Clean(request.IndustryRules);
         if (request.BookingsEnabled is { } bookingsEnabled) profile.BookingsEnabled = bookingsEnabled;
         if (request.HumanReplyPauseMinutes is { } pauseMinutes) profile.HumanReplyPauseMinutes = pauseMinutes;
+        if (request.FollowUpsEnabled is { } followUpsEnabled) profile.FollowUpsEnabled = followUpsEnabled;
         if (request.FollowUpSteps is not null)
             profile.FollowUpSteps = NormalizeFollowUpSteps(request.FollowUpSteps);
 
@@ -246,6 +247,7 @@ public class BotProfileService(AppDbContext db) : IBotProfileService
                 Message = s.Message.Trim(),
                 TemplateId = s.TemplateId,
                 VariableOverrides = [.. (s.VariableOverrides ?? []).Select(v => v.Trim())],
+                Disabled = s.Enabled ? null : true,
             })
             .OrderBy(s => s.DelayMinutes)
             .Take(10)];
@@ -263,14 +265,15 @@ public class BotProfileService(AppDbContext db) : IBotProfileService
         p.ContactNote, p.BookingInstructions, p.PreferredLanguage, p.CurrencyLabel,
         p.DailyReplyLimit, p.UpdatedAt,
         [.. (p.FollowUpSteps ?? []).Select(s => new BotFollowUpStepDto(
-            s.DelayMinutes, s.Message, s.TemplateId, s.VariableOverrides))],
+            s.DelayMinutes, s.Message, s.TemplateId, s.VariableOverrides, s.Disabled != true))],
         p.ResumeBotAfterIdleHours,
         [.. p.HandoffAlertPhones ?? []],
         p.HandoffAlertTemplateId,
         p.HandoffResumeMinutes,
         p.IndustryRules,
         p.BookingsEnabled,
-        p.HumanReplyPauseMinutes);
+        p.HumanReplyPauseMinutes,
+        p.FollowUpsEnabled);
 
     private static BotFaqResponse Map(BotFaq f) => new(
         f.Id, f.Question, f.Answer, f.SortOrder, f.IsEnabled, f.CreatedAt, f.UpdatedAt);

@@ -101,6 +101,7 @@ function ProfileForm({
         ...s,
         templateId: s.templateId ?? null,
         variableOverrides: s.variableOverrides ?? [],
+        enabled: s.enabled ?? true,
       })),
       resumeBotAfterIdleHours: profile.resumeBotAfterIdleHours,
       handoffAlertPhones: profile.handoffAlertPhones ?? [],
@@ -109,6 +110,7 @@ function ProfileForm({
       industryRules: profile.industryRules ?? "",
       bookingsEnabled: profile.bookingsEnabled ?? true,
       humanReplyPauseMinutes: profile.humanReplyPauseMinutes ?? 60,
+      followUpsEnabled: profile.followUpsEnabled ?? true,
     },
   });
 

@@ -93,6 +93,8 @@ export const saveBotProfileSchema = z.object({
           .max(10)
           .nullish()
           .transform((v) => v ?? []),
+        /** Off keeps the step saved but never sends it. */
+        enabled: z.boolean().default(true),
       })
     )
     .max(10, "At most 10 follow-ups")
@@ -117,6 +119,8 @@ export const saveBotProfileSchema = z.object({
     .nullable()
     .transform((v) => v ?? ""),
   bookingsEnabled: z.boolean().default(true),
+  /** Master switch: off means no follow-ups at all, not even the default six-hour nudge. */
+  followUpsEnabled: z.boolean().default(true),
   humanReplyPauseMinutes: z.coerce
     .number({ message: "Pick how long to pause" })
     .int()

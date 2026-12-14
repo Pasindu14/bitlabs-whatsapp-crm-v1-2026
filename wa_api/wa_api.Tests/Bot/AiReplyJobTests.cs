@@ -437,6 +437,24 @@ public class AiReplyJobTests
     }
 
     [Fact]
+    public async Task FollowUpsSwitchedOff_ScheduleNothing()
+    {
+        var f = await SeedAsync();
+        var profile = await f.Db.BotProfiles.IgnoreQueryFilters().FirstAsync();
+        profile.FollowUpSteps = [new BotFollowUpStep { DelayMinutes = 360, Message = "hold a slot?" }];
+        profile.FollowUpsEnabled = false;
+        await f.Db.SaveChangesAsync();
+
+        var jobs = new RecordingJobClient();
+        var (job, sender) = NewJob(f, new FakePlanner(), jobs);
+
+        await job.RunAsync(f.Inbound.Id, CancellationToken.None);
+
+        Assert.NotEmpty(sender.Sent);           // the reply itself still goes out
+        Assert.Empty(jobs.Created);             // but nobody gets chased afterwards
+    }
+
+    [Fact]
     public async Task InWindowReplies_AreNeverCharged()
     {
         // Guard 4 already proved the window is open, and Meta bills the whole window as one

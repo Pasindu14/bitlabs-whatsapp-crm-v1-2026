@@ -535,6 +535,9 @@ namespace wa_api.Migrations
                     b.Property<int>("DailyReplyLimit")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("FollowUpsEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<List<string>>("HandoffAlertPhones")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -2461,6 +2464,9 @@ namespace wa_api.Migrations
 
                             b1.Property<int>("DelayMinutes")
                                 .HasColumnType("integer");
+
+                            b1.Property<bool?>("Disabled")
+                                .HasColumnType("boolean");
 
                             b1.Property<string>("Message")
                                 .IsRequired()

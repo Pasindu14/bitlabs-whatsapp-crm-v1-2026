@@ -43,4 +43,10 @@ public class BotFollowUpStep
     /// </para>
     /// </summary>
     public List<string> VariableOverrides { get; set; } = [];
+
+    /// <summary>
+    /// True when the owner switched this step off without deleting it; it is then never sent. Nullable on
+    /// purpose: steps saved before the switch existed have no such JSON key and must read as ON.
+    /// </summary>
+    public bool? Disabled { get; set; }
 }
