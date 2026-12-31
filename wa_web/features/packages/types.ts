@@ -7,6 +7,7 @@ export interface MessagePackage {
   price: number;
   currency: string;
   isActive: boolean;
+  isOnline: boolean;
   createdAt: string;
   // Index signature required by the @data-table ExportableData constraint.
   [key: string]: string | number | boolean | null | undefined;

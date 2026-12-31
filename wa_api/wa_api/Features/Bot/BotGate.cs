@@ -39,9 +39,10 @@ public sealed class BotOptions
 }
 
 /// <summary>
-/// The single place that decides whether the chatbot may act for a company. Three things must all be true:
-/// the platform switch is on, the company's plan includes the chatbot, and the company has actually set
-/// something up (an enabled AI profile or at least one enabled keyword rule).
+/// The single place that decides whether the chatbot may act for a company. Four things must all be true:
+/// the platform switch is on, SuperAdmin has switched the chatbot on for this company, the company's plan
+/// includes the chatbot, and the company has actually set something up (an enabled AI profile or at least one
+/// enabled keyword rule).
 /// </summary>
 public interface IBotGate
 {
@@ -53,7 +54,10 @@ public interface IBotGate
     /// <summary>The company's plan carries <c>manage_bot</c>.</summary>
     Task<bool> IsEntitledAsync(Guid companyId, CancellationToken ct = default);
 
-    /// <summary>Switch on, plan entitled, and something configured. Cached briefly per company.</summary>
+    /// <summary>SuperAdmin has switched the chatbot on for this company (<c>Company.ChatbotEnabled</c>).</summary>
+    Task<bool> IsSwitchedOnAsync(Guid companyId, CancellationToken ct = default);
+
+    /// <summary>Both switches on, plan entitled, and something configured. Cached briefly per company.</summary>
     Task<bool> IsLiveAsync(Guid companyId, CancellationToken ct = default);
 
     /// <summary>The company has an active, enabled clinic CRM connection. Cached briefly per company.</summary>
@@ -83,6 +87,9 @@ public sealed class BotGate(
     public Task<bool> IsEntitledAsync(Guid companyId, CancellationToken ct = default) =>
         planFeatures.HasFeatureAsync(companyId, Permission.ManageBot, ct);
 
+    public Task<bool> IsSwitchedOnAsync(Guid companyId, CancellationToken ct = default) =>
+        db.Companies.AsNoTracking().AnyAsync(c => c.Id == companyId && c.ChatbotEnabled, ct);
+
     public async Task<bool> IsLiveAsync(Guid companyId, CancellationToken ct = default)
     {
         // The master switch is read live, never cached: flipping it off must stop the bot at once.
@@ -90,6 +97,7 @@ public sealed class BotGate(
 
         return await CachedAsync(LiveKey(companyId), async () =>
         {
+            if (!await IsSwitchedOnAsync(companyId, ct)) return false;
             if (!await IsEntitledAsync(companyId, ct)) return false;
 
             // IgnoreQueryFilters + explicit company: called from the webhook job, which has no tenant.

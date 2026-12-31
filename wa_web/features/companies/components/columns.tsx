@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DataTableColumnHeader } from "@/components/data-table/column-header";
+import { ChatbotSwitch } from "@/features/companies/components/chatbot-switch";
 import type { Company } from "@/features/companies/types";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {
@@ -75,6 +76,13 @@ export function getCompanyColumns(actions: CompanyColumnActions): ColumnDef<Comp
         </Badge>
       ),
       size: 120,
+    },
+    {
+      accessorKey: "chatbotEnabled",
+      header: "Chatbot",
+      enableSorting: false,
+      cell: ({ row }) => <ChatbotSwitch company={row.original} />,
+      size: 110,
     },
     {
       accessorKey: "createdAt",

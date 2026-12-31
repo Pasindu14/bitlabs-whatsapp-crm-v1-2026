@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using wa_api.Common.Errors;
 using wa_api.Common.Tenancy;
+using wa_api.Features.Subscriptions;
 using wa_api.Features.Subscriptions.Entities;
 using wa_api.Infrastructure.Persistence;
 
@@ -45,11 +46,11 @@ public sealed class PlanFeatureGate(AppDbContext db, ITenantContext tenant) : IP
         var sub = await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
             .Where(s => s.CompanyId == companyId && s.Status == SubscriptionStatus.Active)
             .OrderByDescending(s => s.CreatedAt)
-            .Select(s => new { s.CurrentPeriodEnd, s.Plan.FeatureFlags })
+            .Select(s => new { s.CurrentPeriodEnd, s.AutoRenews, s.Plan.FeatureFlags })
             .FirstOrDefaultAsync(ct);
 
         return sub is not null
-            && sub.CurrentPeriodEnd >= DateTime.UtcNow
+            && SubscriptionAccess.EndsAt(sub.CurrentPeriodEnd, sub.AutoRenews) >= DateTime.UtcNow
             && sub.FeatureFlags.Contains(feature);
     }
 

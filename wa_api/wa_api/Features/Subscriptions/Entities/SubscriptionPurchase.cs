@@ -15,6 +15,9 @@ public enum SubscriptionPurchaseMode
 
     /// <summary>Stacked onto a live subscription: balance added, expiry extended.</summary>
     Stack,
+
+    /// <summary>A card subscription renewed by itself: new period, full messages again.</summary>
+    Renewal,
 }
 
 /// <summary>
@@ -65,11 +68,10 @@ public class SubscriptionPurchase : BaseEntity, ITenantEntity
     /// <summary>Currency at purchase time (snapshot).</summary>
     public string Currency { get; set; } = "USD";
 
-    /// <summary>
-    /// The PayHere order this purchase resulted from, when self-serve. Null for SuperAdmin
-    /// manual assignments (and any future non-PayHere gateway) — the only signal distinguishing
-    /// how a given row was purchased.
-    /// </summary>
+    /// <summary>The Stripe invoice that paid for this period. Null for SuperAdmin manual assignments.</summary>
+    public string? StripeInvoiceId { get; set; }
+
+    /// <summary>History only: the PayHere order behind a purchase made before the move to Stripe.</summary>
     public Guid? PayHereOrderId { get; set; }
 
     /// <summary>Owning company navigation.</summary>

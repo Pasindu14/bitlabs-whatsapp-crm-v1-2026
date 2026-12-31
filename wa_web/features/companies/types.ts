@@ -7,6 +7,8 @@ export interface Company {
   phone: string | null;
   isActive: boolean;
   createdAt: string;
+  /** Our switch for this company's chatbot. The bot also needs a plan that includes it. */
+  chatbotEnabled: boolean;
   // Index signature required by the @data-table ExportableData constraint.
   [key: string]: string | number | boolean | null | undefined;
 }

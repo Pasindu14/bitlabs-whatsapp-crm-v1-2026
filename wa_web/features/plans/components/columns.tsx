@@ -15,6 +15,7 @@ import { DataTableColumnHeader } from "@/components/data-table/column-header";
 import { permissionLabel } from "@/features/team/permissions";
 import { useUsdToAedRate } from "@/features/fx/hooks/use-fx";
 import { formatDirhamFirst, formatUsdApprox } from "@/features/fx/format";
+import { formatPeriod } from "@/features/my-subscription/format";
 import type { Plan } from "@/features/plans/types";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {
@@ -41,6 +42,7 @@ function formatPrice(price: number, currency: string): string {
 function PlanIdentityCell({ plan }: { plan: Plan }) {
   const { data: fxRate } = useUsdToAedRate();
   const dirhamFirst = formatDirhamFirst(plan.price, plan.currency, fxRate?.rate);
+  const period = formatPeriod(plan.billingInterval, plan.billingIntervalCount);
   const usdApprox = !dirhamFirst ? formatUsdApprox(plan.price, plan.currency, fxRate?.rate) : null;
 
   return (
@@ -52,10 +54,10 @@ function PlanIdentityCell({ plan }: { plan: Plan }) {
         <div className="truncate font-medium">{plan.name}</div>
         <div className="truncate text-xs text-muted-foreground">
           {dirhamFirst
-            ? `${dirhamFirst.aed} / mo (${dirhamFirst.usd} charged)`
+            ? `${dirhamFirst.aed} / ${period} (${dirhamFirst.usd} charged)`
             : usdApprox
-              ? `${formatPrice(plan.price, plan.currency)} / mo (${usdApprox})`
-              : `${formatPrice(plan.price, plan.currency)} / mo`}
+              ? `${formatPrice(plan.price, plan.currency)} / ${period} (${usdApprox})`
+              : `${formatPrice(plan.price, plan.currency)} / ${period}`}
         </div>
       </div>
     </div>
@@ -80,7 +82,7 @@ export function getPlanColumns(actions: PlanColumnActions): ColumnDef<Plan>[] {
     },
     {
       accessorKey: "quota",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Monthly Quota" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Messages per period" />,
       cell: ({ row }) => (
         <span>{numFmt.format(row.original.monthlyMessageQuota)} msgs</span>
       ),
@@ -118,7 +120,7 @@ export function getPlanColumns(actions: PlanColumnActions): ColumnDef<Plan>[] {
       enableSorting: false,
       cell: ({ row }) =>
         row.original.isOnline ? (
-          <Badge variant="default">Online</Badge>
+          <Badge variant="default">{row.original.onlyForCompanyId ? "One company" : "Online"}</Badge>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),

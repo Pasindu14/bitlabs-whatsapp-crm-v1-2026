@@ -36,9 +36,8 @@ public class Subscription : BaseEntity, ITenantEntity
     public DateTime CurrentPeriodStart { get; set; }
 
     /// <summary>
-    /// UTC end of the current usage period. Once this passes the subscription is expired and
-    /// sending is blocked until the company subscribes again. There is no automatic monthly
-    /// reset — the balance runs continuously until this date (accumulate-until-expiry model).
+    /// UTC end of the period that has been paid for. A card subscription moves this forward only when Stripe
+    /// confirms a payment; a hand-assigned one runs until this date and then stops.
     /// </summary>
     public DateTime CurrentPeriodEnd { get; set; }
 
@@ -50,8 +49,8 @@ public class Subscription : BaseEntity, ITenantEntity
     /// <see cref="Plans.Entities.Plan.MonthlyMessageQuota"/> to form the effective quota. Grows
     /// when a company re-subscribes onto a LIVE subscription (the new plan's quota is folded in
     /// here so the running balance rises by exactly the new quota) and when SuperAdmin adds an
-    /// add-on <see cref="Packages.Entities.MessagePackage"/>. There is no monthly reset — the
-    /// balance runs continuously until <see cref="CurrentPeriodEnd"/>.
+    /// add-on <see cref="Packages.Entities.MessagePackage"/>. Lasts until <see cref="CurrentPeriodEnd"/>;
+    /// a card renewal sets it back to zero.
     /// </summary>
     public int ExtraMessageCredits { get; set; }
 
@@ -60,6 +59,15 @@ public class Subscription : BaseEntity, ITenantEntity
     /// Unique among active rows so the webhook job can do an O(1) lookup.
     /// </summary>
     public string? StripeSubscriptionId { get; set; }
+
+    /// <summary>True while a card subscription will charge again at <see cref="CurrentPeriodEnd"/>.</summary>
+    public bool AutoRenews { get; set; }
+
+    /// <summary>When the current renewal charge first failed. Cleared by the next successful payment.</summary>
+    public DateTime? PaymentFailedAt { get; set; }
+
+    /// <summary>When sending really stops. See <see cref="SubscriptionAccess"/>.</summary>
+    public DateTime AccessEndsAt => SubscriptionAccess.EndsAt(CurrentPeriodEnd, AutoRenews);
 
     /// <summary>Owning company navigation.</summary>
     public Company Company { get; set; } = null!;

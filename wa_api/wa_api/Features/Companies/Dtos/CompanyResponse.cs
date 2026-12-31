@@ -8,5 +8,7 @@ public record CompanyResponse(
     string? Email,
     string? Phone,
     bool IsActive,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    /// <summary>SuperAdmin's chatbot switch. The bot also needs a plan that includes it.</summary>
+    bool ChatbotEnabled
 );

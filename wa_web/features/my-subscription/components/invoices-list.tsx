@@ -22,12 +22,8 @@ type HistoryEntry =
   | { kind: "manual"; date: string; data: SubscriptionPurchase };
 
 /**
- * CompanyAdmin-only billing history. Merges two sources: Stripe invoices (self-service
- * checkout) and SubscriptionPurchase rows — the latter cover BOTH a SuperAdmin manually
- * assigning/changing a plan AND a self-service PayHere checkout (distinguished by
- * `payHereOrderId`, since PayHere purchases apply via the same stack-or-fresh assignment
- * path, not a Stripe-style invoice). All three read as one "you were placed on a plan"
- * timeline from the company's point of view.
+ * CompanyAdmin-only billing history: card payments, plus plans we set up by hand and old PayHere purchases.
+ * A card payment also creates a purchase row, which is left out here so it doesn't show twice.
  */
 export function InvoicesList() {
   const { data: invoices, isLoading: invoicesLoading, isError: invoicesError } = useInvoices();
@@ -46,7 +42,7 @@ export function InvoicesList() {
       date: data.paidAt ?? data.createdAt,
       data,
     })),
-    ...(history ?? []).map((data) => ({
+    ...(history ?? []).filter((p) => !p.stripeInvoiceId).map((data) => ({
       kind: "manual" as const,
       date: data.createdAt,
       data,

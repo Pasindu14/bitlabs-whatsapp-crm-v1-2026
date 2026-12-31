@@ -40,6 +40,9 @@ public class PackagePurchase : BaseEntity, ITenantEntity
     /// <summary>Currency at purchase time (snapshot).</summary>
     public string Currency { get; set; } = "USD";
 
+    /// <summary>The Stripe checkout that paid for this top-up. Null when SuperAdmin added it by hand.</summary>
+    public string? StripeCheckoutSessionId { get; set; }
+
     /// <summary>Owning company navigation.</summary>
     public Company Company { get; set; } = null!;
 

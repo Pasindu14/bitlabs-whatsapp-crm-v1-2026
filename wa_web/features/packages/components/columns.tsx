@@ -78,6 +78,14 @@ export function getPackageColumns(actions: PackageColumnActions): ColumnDef<Mess
       size: 120,
     },
     {
+      accessorKey: "isOnline",
+      header: "Online",
+      enableSorting: false,
+      cell: ({ row }) =>
+        row.original.isOnline ? <Badge>Online</Badge> : <span className="text-muted-foreground">—</span>,
+      size: 110,
+    },
+    {
       accessorKey: "isActive",
       header: "Active",
       enableSorting: false,

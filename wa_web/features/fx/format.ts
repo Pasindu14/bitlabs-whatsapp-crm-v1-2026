@@ -40,7 +40,7 @@ export function formatDirhamFirst(
 /**
  * Reverse of {@link formatDirhamFirst}: for an AED-priced plan, an approximate USD figure to show
  * alongside the real (AED) charge. Divides by the rate rather than multiplying — `rate` is AED
- * per USD. Labelled "approx" rather than "charged", since PayHere settles this plan in AED, not
+ * per USD. Labelled "approx" rather than "charged", since this plan is charged in AED, not
  * USD — unlike the USD-plan case where the USD figure IS the real charge.
  */
 export function formatUsdApprox(

@@ -15,6 +15,9 @@ export default {
       // Always allow the unauthorized page (avoid redirect loops).
       if (path === "/unauthorized") return true;
 
+      // Privacy, terms and refund policy: public, for customers, Meta and payment providers.
+      if (path === "/legal") return true;
+
       const isAuthPage = path === "/sign-in" || path === "/login";
 
       // Logged-in users should never see the sign-in page.

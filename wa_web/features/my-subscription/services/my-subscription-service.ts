@@ -5,7 +5,8 @@ import type {
   Invoice,
   AvailablePlan,
   SubscriptionPurchase,
-  PayHereCheckoutPayload,
+  AvailableTopUp,
+  CheckoutInput,
 } from "@/features/my-subscription/types";
 
 /**
@@ -55,12 +56,38 @@ export const MySubscriptionService = {
     );
   },
 
-  async createCheckoutSession(planId: string): Promise<string> {
+  async getAvailableTopUps(): Promise<AvailableTopUp[]> {
     return executeService(
-      { context: "MySubscriptionService", method: "createCheckoutSession" },
+      { context: "MySubscriptionService", method: "getAvailableTopUps" },
       async () => {
-        const res = await client.post<ApiSuccessBody<{ url: string }>>("/api/v1/my-subscription/checkout", { planId });
+        const res = await client.get<ApiSuccessBody<AvailableTopUp[]>>("/api/v1/my-subscription/available-top-ups");
+        return res.data.data;
+      }
+    );
+  },
+
+  /** Records the consent and returns Stripe's payment page. */
+  async startCheckout(
+    kind: "plan" | "topUp",
+    body: CheckoutInput & { clientIp?: string; userAgent?: string }
+  ): Promise<string> {
+    return executeService(
+      { context: "MySubscriptionService", method: "startCheckout" },
+      async () => {
+        const path = kind === "plan" ? "checkout" : "top-up-checkout";
+        const res = await client.post<ApiSuccessBody<{ url: string }>>(`/api/v1/my-subscription/${path}`, body);
         return res.data.data.url;
+      }
+    );
+  },
+
+  async setRenewal(on: boolean): Promise<Subscription> {
+    return executeService(
+      { context: "MySubscriptionService", method: "setRenewal" },
+      async () => {
+        const path = on ? "resume-renewal" : "cancel-renewal";
+        const res = await client.post<ApiSuccessBody<Subscription>>(`/api/v1/my-subscription/${path}`, {});
+        return res.data.data;
       }
     );
   },
@@ -71,19 +98,6 @@ export const MySubscriptionService = {
       async () => {
         const res = await client.post<ApiSuccessBody<{ url: string }>>("/api/v1/my-subscription/portal", {});
         return res.data.data.url;
-      }
-    );
-  },
-
-  async createPayHereCheckout(planId: string): Promise<PayHereCheckoutPayload> {
-    return executeService(
-      { context: "MySubscriptionService", method: "createPayHereCheckout" },
-      async () => {
-        const res = await client.post<ApiSuccessBody<PayHereCheckoutPayload>>(
-          "/api/v1/my-subscription/payhere-checkout",
-          { planId }
-        );
-        return res.data.data;
       }
     );
   },

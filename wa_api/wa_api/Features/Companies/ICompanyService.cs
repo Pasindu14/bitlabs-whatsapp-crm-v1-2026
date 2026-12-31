@@ -26,4 +26,7 @@ public interface ICompanyService
 
     /// <summary>Marks a company inactive (IsActive = false). Throws if not found.</summary>
     Task<CompanyResponse> DeactivateAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Switches the chatbot on or off for a company, effective immediately. Throws if not found.</summary>
+    Task<CompanyResponse> SetChatbotAsync(Guid id, bool enabled, CancellationToken ct = default);
 }

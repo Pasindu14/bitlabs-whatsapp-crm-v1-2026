@@ -7,10 +7,11 @@ using wa_api.Features.Plans.Entities;
 using wa_api.Features.Subscriptions.Dtos;
 using wa_api.Features.Subscriptions.Entities;
 using wa_api.Infrastructure.Persistence;
+using wa_api.Infrastructure.Stripe;
 
 namespace wa_api.Features.Subscriptions;
 
-public class SubscriptionService(AppDbContext db, ITenantContext tenant) : ISubscriptionService
+public class SubscriptionService(AppDbContext db, ITenantContext tenant, IStripeService stripe) : ISubscriptionService
 {
     private const int DefaultPeriodDays = 30;
 
@@ -97,9 +98,9 @@ public class SubscriptionService(AppDbContext db, ITenantContext tenant) : ISubs
         //             expiry is extended from the CURRENT expiry. The existing row is kept.
         //  • FRESH  — otherwise (no sub, expired, or balance exhausted) any leftover is forfeited
         //             and a brand-new period starts from today.
-        // The math itself lives in SubscriptionAssignmentEngine, shared with the PayHere webhook
-        // job (which has no tenant context and loads rows via IgnoreQueryFilters).
+        // The math itself lives in SubscriptionAssignmentEngine.
         var existing = await LoadActiveAsync(company.Id, asNoTracking: false, ct);
+        EnsureNotPaidByCard(existing);
         if (existing is not null && SubscriptionAssignmentEngine.IsLive(existing, now))
         {
             SubscriptionAssignmentEngine.ApplyStack(existing, plan, periodDays);
@@ -131,6 +132,8 @@ public class SubscriptionService(AppDbContext db, ITenantContext tenant) : ISubs
         var sub = await LoadActiveAsync(companyId, asNoTracking: false, ct)
             ?? throw new NotFoundException("Subscription", companyId);
 
+        EnsureNotPaidByCard(sub);
+
         var plan = await RequireAssignablePlanAsync(request.PlanId, ct);
 
         sub.PlanId = plan.Id;
@@ -157,8 +160,14 @@ public class SubscriptionService(AppDbContext db, ITenantContext tenant) : ISubs
         var sub = await LoadActiveAsync(companyId, asNoTracking: false, ct)
             ?? throw new NotFoundException("Subscription", companyId);
 
+        // Stripe first: if that fails nothing changes here, and the card can't keep being charged for a
+        // plan we have already switched off.
+        if (sub.StripeSubscriptionId is not null)
+            await stripe.CancelNowAsync(sub.StripeSubscriptionId, ct);
+
         sub.Status = SubscriptionStatus.Cancelled;
         sub.IsActive = false;
+        sub.AutoRenews = false;
         await db.SaveChangesAsync(ct);
 
         sub.Company = company;
@@ -230,6 +239,17 @@ public class SubscriptionService(AppDbContext db, ITenantContext tenant) : ISubs
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// A plan the customer pays for by card is Stripe's to run: changing it by hand here would leave the card
+    /// charging for the old one, and the next renewal would overwrite the change.
+    /// </summary>
+    private static void EnsureNotPaidByCard(Subscription? sub)
+    {
+        if (sub?.StripeSubscriptionId is not null && sub.AccessEndsAt > DateTime.UtcNow)
+            throw new BusinessRuleException("PAID_BY_CARD",
+                "This company pays for its plan by card. Cancel that subscription first, then assign a plan.");
+    }
+
     /// <summary>Loads the company's single active subscription (Plan + Company included).</summary>
     private async Task<Subscription?> LoadActiveAsync(Guid companyId, bool asNoTracking, CancellationToken ct)
     {
@@ -279,6 +299,7 @@ public class SubscriptionService(AppDbContext db, ITenantContext tenant) : ISubs
         return new SubscriptionResponse(
             s.Id, s.CompanyId, s.Company?.Name, s.PlanId, s.Plan?.Name, s.Status,
             baseQuota, s.ExtraMessageCredits, effective, s.MessagesUsedThisPeriod, remaining,
-            s.CurrentPeriodStart, s.CurrentPeriodEnd, s.IsActive, true, s.CreatedAt);
+            s.CurrentPeriodStart, s.CurrentPeriodEnd, s.IsActive, true, s.CreatedAt,
+            s.StripeSubscriptionId is not null, s.AutoRenews, s.PaymentFailedAt, s.AccessEndsAt);
     }
 }

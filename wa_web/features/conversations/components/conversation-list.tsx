@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useConversationStore } from "@/features/conversations/store/conversation-store";
+import { canBotAnswer } from "@/features/bot/access";
 import { useBotAccess } from "@/features/bot/hooks/use-bot-access";
 import type { Conversation, ConversationFilters } from "@/features/conversations/types";
 import { ConversationListItem } from "./conversation-list-item";
@@ -57,7 +58,7 @@ export function ConversationList() {
   useOpenFromQuery("new", useCallback(() => setComposeOpen(true), []));
   const [filter, setFilter] = useState<Filter>("all");
   const botAccess = useBotAccess();
-  const botOn = botAccess.chatbot && botAccess.platformEnabled;
+  const botOn = canBotAnswer(botAccess);
 
   const counts = useMemo(() => {
     const list = conversations ?? [];

@@ -20,7 +20,7 @@ public class Plan : BaseEntity
     /// <summary>Display name. Unique platform-wide (e.g. "Free", "Starter", "Pro").</summary>
     public string Name { get; set; } = null!;
 
-    /// <summary>Messages a company on this plan may send per billing period.</summary>
+    /// <summary>Messages a company on this plan may send per billing period (not always a month).</summary>
     public int MonthlyMessageQuota { get; set; }
 
     /// <summary>Display price per period. Not charged in this slice (no Stripe yet).</summary>
@@ -37,15 +37,20 @@ public class Plan : BaseEntity
     public List<string> FeatureFlags { get; set; } = [];
 
     /// <summary>
-    /// Stripe Price ID (e.g. <c>price_xxx</c>) for self-service checkout. Null for manual-only
-    /// plans (assigned by SuperAdmin without Stripe). Required for <c>POST /my-subscription/checkout</c>.
+    /// Legacy Stripe Price ID. No longer needed: checkout sends the plan's own price, currency and period to
+    /// Stripe, so there is nothing to keep in step by hand. Kept so older rows still load.
     /// </summary>
     public string? StripePriceId { get; set; }
 
-    /// <summary>
-    /// Whether this plan is offered for self-service online payment via PayHere. Surfaced on
-    /// <c>GET /my-subscription/available-plans</c> (alongside Stripe-purchasable plans, gated by
-    /// <see cref="StripePriceId"/>) once true. Defaults to <c>false</c>.
-    /// </summary>
+    /// <summary>Whether customers can buy this plan themselves by card. Defaults to <c>false</c>.</summary>
     public bool IsOnline { get; set; }
+
+    /// <summary>With <see cref="BillingIntervalCount"/>: how often the card is charged and messages refill.</summary>
+    public BillingInterval BillingInterval { get; set; } = BillingInterval.Month;
+
+    /// <summary>Number of <see cref="BillingInterval"/> units in one period (3 + Month = every 3 months).</summary>
+    public int BillingIntervalCount { get; set; } = 1;
+
+    /// <summary>When set, only this company sees and can buy the plan (a negotiated price).</summary>
+    public Guid? OnlyForCompanyId { get; set; }
 }

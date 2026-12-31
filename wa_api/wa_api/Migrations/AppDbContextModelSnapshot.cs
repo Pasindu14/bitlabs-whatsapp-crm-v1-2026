@@ -189,6 +189,85 @@ namespace wa_api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("wa_api.Features.Billing.Entities.BillingConsent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("BillingInterval")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("BillingIntervalCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("Messages")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("StripeCheckoutSessionId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Wording")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "AcceptedAt");
+
+                    b.ToTable("BillingConsents");
+                });
+
             modelBuilder.Entity("wa_api.Features.Billing.Entities.Invoice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1130,6 +1209,9 @@ namespace wa_api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("ChatbotEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1728,6 +1810,9 @@ namespace wa_api.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsOnline")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1783,6 +1868,10 @@ namespace wa_api.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<string>("StripeCheckoutSessionId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<Guid>("SubscriptionId")
                         .HasColumnType("uuid");
 
@@ -1794,6 +1883,10 @@ namespace wa_api.Migrations
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("PackageId");
+
+                    b.HasIndex("StripeCheckoutSessionId")
+                        .IsUnique()
+                        .HasFilter("\"StripeCheckoutSessionId\" IS NOT NULL");
 
                     b.HasIndex("SubscriptionId");
 
@@ -1807,6 +1900,18 @@ namespace wa_api.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("BillingInterval")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Month");
+
+                    b.Property<int>("BillingIntervalCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1838,6 +1943,9 @@ namespace wa_api.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<Guid?>("OnlyForCompanyId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric(12,2)");
 
@@ -1852,6 +1960,8 @@ namespace wa_api.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("OnlyForCompanyId");
 
                     b.ToTable("Plans");
                 });
@@ -1959,6 +2069,9 @@ namespace wa_api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AutoRenews")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
@@ -1981,6 +2094,9 @@ namespace wa_api.Migrations
 
                     b.Property<int>("MessagesUsedThisPeriod")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PaymentFailedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("PlanId")
                         .HasColumnType("uuid");
@@ -2067,6 +2183,10 @@ namespace wa_api.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<string>("StripeInvoiceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid>("SubscriptionId")
                         .HasColumnType("uuid");
 
@@ -2080,6 +2200,10 @@ namespace wa_api.Migrations
                     b.HasIndex("PayHereOrderId");
 
                     b.HasIndex("PlanId");
+
+                    b.HasIndex("StripeInvoiceId")
+                        .IsUnique()
+                        .HasFilter("\"StripeInvoiceId\" IS NOT NULL");
 
                     b.HasIndex("SubscriptionId");
 
@@ -2398,6 +2522,15 @@ namespace wa_api.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("wa_api.Features.Billing.Entities.BillingConsent", b =>
+                {
+                    b.HasOne("wa_api.Features.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("wa_api.Features.Billing.Entities.Invoice", b =>
@@ -2827,6 +2960,14 @@ namespace wa_api.Migrations
                     b.Navigation("Package");
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("wa_api.Features.Plans.Entities.Plan", b =>
+                {
+                    b.HasOne("wa_api.Features.Companies.Company", null)
+                        .WithMany()
+                        .HasForeignKey("OnlyForCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("wa_api.Features.QuickReplies.QuickReply", b =>

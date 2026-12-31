@@ -14,6 +14,8 @@ internal sealed class TestBotGate(bool live = true, bool clinic = false) : IBotG
 
     public Task<bool> IsEntitledAsync(Guid companyId, CancellationToken ct = default) => Task.FromResult(Live);
 
+    public Task<bool> IsSwitchedOnAsync(Guid companyId, CancellationToken ct = default) => Task.FromResult(Live);
+
     public Task<bool> IsLiveAsync(Guid companyId, CancellationToken ct = default)
     {
         LiveChecks++;

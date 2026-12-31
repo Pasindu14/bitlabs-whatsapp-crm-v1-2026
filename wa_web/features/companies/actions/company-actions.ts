@@ -55,3 +55,10 @@ export const deactivateCompanyAction = createAction(
     return CompanyService.deactivate(id);
   }
 );
+
+export const setCompanyChatbotAction = createAction(
+  { name: "setCompanyChatbotAction", requireAuth: true, requiredRole: SUPERADMIN },
+  async (id: string, enabled: boolean) => {
+    return CompanyService.setChatbot(id, enabled);
+  }
+);

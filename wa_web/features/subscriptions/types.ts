@@ -19,6 +19,13 @@ export interface Subscription {
   isActive: boolean;
   hasSubscription: boolean;
   createdAt: string | null;
+  /** The customer pays for this plan by card, as opposed to us assigning it. */
+  paidByCard: boolean;
+  /** The card is charged again at `currentPeriodEnd`. */
+  autoRenews: boolean;
+  paymentFailedAt: string | null;
+  /** When sending stops: a few days after `currentPeriodEnd` while a renewal is unpaid. */
+  accessEndsAt: string | null;
   // Index signature required by the @data-table ExportableData constraint.
   [key: string]: string | number | boolean | null | undefined;
 }
@@ -37,7 +44,7 @@ export interface PackagePurchase {
 }
 
 /** How a subscribe was applied — mirrors wa_api SubscriptionPurchaseMode. */
-export type SubscriptionPurchaseMode = "Fresh" | "Stack";
+export type SubscriptionPurchaseMode = "Fresh" | "Stack" | "Renewal";
 
 /** A subscribe (plan-assignment) audit row (mirrors wa_api SubscriptionPurchaseResponse). */
 export interface SubscriptionPurchase {
@@ -54,8 +61,10 @@ export interface SubscriptionPurchase {
   price: number;
   currency: string;
   createdAt: string;
-  /** Set when this purchase was a self-service PayHere checkout rather than a SuperAdmin manual assignment. */
+  /** History only: bought through PayHere, before card payments moved to Stripe. */
   payHereOrderId: string | null;
+  /** Set when a card payment paid for this period. */
+  stripeInvoiceId: string | null;
 }
 
 /** Filters/pagination the list endpoint accepts. */

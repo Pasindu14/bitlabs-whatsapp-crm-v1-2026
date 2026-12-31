@@ -13,6 +13,8 @@ export interface BotAccess {
   calendar: boolean;
   /** The caller's plan includes the clinic CRM link. */
   clinicCrm: boolean;
+  /** Our SuperAdmin has switched the chatbot on for this company. Off means it answers nobody. */
+  chatbotSwitchedOn: boolean;
 }
 
 export const NO_BOT_ACCESS: BotAccess = {
@@ -20,4 +22,10 @@ export const NO_BOT_ACCESS: BotAccess = {
   chatbot: false,
   calendar: false,
   clinicCrm: false,
+  chatbotSwitchedOn: false,
 };
+
+/** Whether the bot may answer this company's customers: decides if the inbox shows bot controls. */
+export function canBotAnswer(access: BotAccess): boolean {
+  return access.chatbot && access.platformEnabled && access.chatbotSwitchedOn;
+}

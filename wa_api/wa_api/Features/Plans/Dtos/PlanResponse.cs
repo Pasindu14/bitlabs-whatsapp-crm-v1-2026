@@ -1,3 +1,5 @@
+using wa_api.Features.Plans.Entities;
+
 namespace wa_api.Features.Plans.Dtos;
 
 /// <summary>A plan tier as returned by the list/detail/create/update endpoints.</summary>
@@ -10,5 +12,8 @@ public record PlanResponse(
     IReadOnlyList<string> FeatureFlags,
     bool IsOnline,
     bool IsActive,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    BillingInterval BillingInterval,
+    int BillingIntervalCount,
+    Guid? OnlyForCompanyId
 );

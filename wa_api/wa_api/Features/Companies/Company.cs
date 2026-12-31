@@ -43,4 +43,11 @@ public class Company : BaseEntity
     /// Indexed for the reverse-lookup on every Stripe webhook: <c>stripeCustomerId → Company</c>.
     /// </summary>
     public string? StripeCustomerId { get; set; }
+
+    /// <summary>
+    /// The platform's own on/off switch for this company's chatbot, set only by SuperAdmin. While it is off
+    /// the bot answers nobody, whatever the plan includes and whatever the company switched on itself.
+    /// Off for every new company.
+    /// </summary>
+    public bool ChatbotEnabled { get; set; }
 }

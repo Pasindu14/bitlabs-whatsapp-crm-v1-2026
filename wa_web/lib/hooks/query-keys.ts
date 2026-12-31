@@ -101,6 +101,7 @@ export const queryKeys = {
     invoices: () => [...queryKeys.mySubscription.all, 'invoices'] as const,
     subscriptionHistory: () => [...queryKeys.mySubscription.all, 'subscription-history'] as const,
     availablePlans: () => [...queryKeys.mySubscription.all, 'available-plans'] as const,
+    availableTopUps: () => [...queryKeys.mySubscription.all, 'available-top-ups'] as const,
   },
 
   // FX (display-only reference rates for showing a dirham equivalent beside USD prices)

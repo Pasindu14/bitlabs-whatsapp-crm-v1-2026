@@ -63,7 +63,9 @@ export function SubscriptionHistoryDialog() {
                   <div className="flex items-center gap-2">
                     <span className="truncate font-medium">{h.planName}</span>
                     <Badge variant={h.mode === "Stack" ? "default" : "secondary"}>
-                      {h.mode === "Stack" ? "Stacked" : "Fresh"}
+                      {h.mode === "Stack" ? "Stacked" : h.mode === "Renewal" ? "Renewed" : "Fresh"}
+                    </Badge>
+                    <Badge variant="outline">{h.stripeInvoiceId ? "Card" : h.payHereOrderId ? "PayHere" : "By hand"}
                     </Badge>
                   </div>
                   <div className="text-xs text-muted-foreground">

@@ -104,6 +104,7 @@ function EditPackageDialog() {
                     extraMessages: pkg.extraMessages,
                     price: pkg.price,
                     currency: pkg.currency,
+                    isOnline: pkg.isOnline,
                   }
                 : undefined
             }

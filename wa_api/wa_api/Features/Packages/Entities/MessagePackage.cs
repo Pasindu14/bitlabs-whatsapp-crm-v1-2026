@@ -9,10 +9,8 @@ namespace wa_api.Features.Packages.Entities;
 /// <para>
 /// Adding a package to a company tops up its subscription's
 /// <see cref="Subscriptions.Entities.Subscription.ExtraMessageCredits"/> by <see cref="ExtraMessages"/>.
-/// Credits stack on top of the plan's monthly quota and persist across period resets (they are
-/// a one-time purchase, not a recurring grant). Stripe is intentionally absent in this slice:
-/// <see cref="Price"/> + <see cref="Currency"/> are display-only (company-admin self-service via a
-/// payment gateway is a later phase; for now only SuperAdmin assigns packages).
+/// Credits stack on top of the plan's quota and are valid only until the current plan period ends: a card
+/// renewal clears them. SuperAdmin can add a package by hand; companies buy the <see cref="IsOnline"/> ones by card.
 /// </para>
 /// <para>Inherits Id, CreatedAt, UpdatedAt, IsActive (soft-delete) from <see cref="BaseEntity"/>.</para>
 /// </summary>
@@ -27,9 +25,12 @@ public class MessagePackage : BaseEntity
     /// <summary>Number of extra message credits this package grants when added to a subscription.</summary>
     public int ExtraMessages { get; set; }
 
-    /// <summary>Display price for the bundle. Not charged in this slice (no Stripe yet).</summary>
+    /// <summary>Price of the bundle, charged once.</summary>
     public decimal Price { get; set; }
 
     /// <summary>ISO 4217 currency code for <see cref="Price"/>.</summary>
     public string Currency { get; set; } = "USD";
+
+    /// <summary>Whether customers can buy this top-up themselves by card. Defaults to <c>false</c>.</summary>
+    public bool IsOnline { get; set; }
 }

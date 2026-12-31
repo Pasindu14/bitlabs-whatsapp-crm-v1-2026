@@ -6,6 +6,7 @@ using wa_api.Features.Subscriptions;
 using wa_api.Features.Subscriptions.Dtos;
 using wa_api.Features.Subscriptions.Entities;
 using wa_api.Infrastructure.Persistence;
+using wa_api.Tests.Billing;
 using Xunit;
 
 namespace wa_api.Tests.Subscriptions;
@@ -77,7 +78,7 @@ public class SubscriptionServiceAssignTests
         db.Plans.Add(plan);
         await db.SaveChangesAsync();
 
-        var svc = new SubscriptionService(db, new SuperAdminTenant());
+        var svc = new SubscriptionService(db, new SuperAdminTenant(), new FakeStripe());
         var before = DateTime.UtcNow;
         var res = await svc.AssignAsync(new AssignSubscriptionRequest(company.Id, plan.Id, 30));
 
@@ -101,7 +102,7 @@ public class SubscriptionServiceAssignTests
         db.Subscriptions.Add(Existing(company.Id, planA.Id, used: 4_000, periodEnd: oldEnd)); // 6,000 left → live
         await db.SaveChangesAsync();
 
-        var svc = new SubscriptionService(db, new SuperAdminTenant());
+        var svc = new SubscriptionService(db, new SuperAdminTenant(), new FakeStripe());
         var res = await svc.AssignAsync(new AssignSubscriptionRequest(company.Id, planB.Id, 30));
 
         // 6,000 remaining + 10,000 new = 16,000; used unchanged.
@@ -128,7 +129,7 @@ public class SubscriptionServiceAssignTests
         db.Subscriptions.Add(Existing(company.Id, planA.Id, used: 3_000, periodEnd: DateTime.UtcNow.AddDays(-2))); // expired, 7,000 left
         await db.SaveChangesAsync();
 
-        var svc = new SubscriptionService(db, new SuperAdminTenant());
+        var svc = new SubscriptionService(db, new SuperAdminTenant(), new FakeStripe());
         var before = DateTime.UtcNow;
         var res = await svc.AssignAsync(new AssignSubscriptionRequest(company.Id, planB.Id, 30));
 
@@ -155,7 +156,7 @@ public class SubscriptionServiceAssignTests
         db.Plans.AddRange(planA, planB);
         await db.SaveChangesAsync();
 
-        var svc = new SubscriptionService(db, new SuperAdminTenant());
+        var svc = new SubscriptionService(db, new SuperAdminTenant(), new FakeStripe());
         await svc.AssignAsync(new AssignSubscriptionRequest(company.Id, planA.Id, 30)); // fresh
         await svc.AssignAsync(new AssignSubscriptionRequest(company.Id, planB.Id, 15)); // stack (still live)
 
@@ -186,7 +187,7 @@ public class SubscriptionServiceAssignTests
         db.Subscriptions.Add(Existing(company.Id, planA.Id, used: 10_000, periodEnd: DateTime.UtcNow.AddDays(10))); // 0 left, not expired
         await db.SaveChangesAsync();
 
-        var svc = new SubscriptionService(db, new SuperAdminTenant());
+        var svc = new SubscriptionService(db, new SuperAdminTenant(), new FakeStripe());
         var before = DateTime.UtcNow;
         var res = await svc.AssignAsync(new AssignSubscriptionRequest(company.Id, planB.Id, 30));
 

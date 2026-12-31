@@ -379,13 +379,8 @@ try
         builder.Configuration.GetSection("Stripe"));
     builder.Services.AddScoped<wa_api.Infrastructure.Stripe.IStripeService, wa_api.Infrastructure.Stripe.StripeService>();
     builder.Services.AddScoped<wa_api.Features.Billing.IInvoiceService, wa_api.Features.Billing.InvoiceService>();
+    builder.Services.AddScoped<wa_api.Features.Billing.IBillingCheckoutService, wa_api.Features.Billing.BillingCheckoutService>();
     builder.Services.AddTransient<wa_api.Features.Billing.Jobs.StripeWebhookProcessingJob>();
-
-    // ── PayHere (self-service checkout, one-time payment per subscribe/renew) ──
-    builder.Services.Configure<wa_api.Infrastructure.PayHere.PayHereOptions>(
-        builder.Configuration.GetSection("PayHere"));
-    builder.Services.AddScoped<wa_api.Infrastructure.PayHere.IPayHereService, wa_api.Infrastructure.PayHere.PayHereService>();
-    builder.Services.AddTransient<wa_api.Features.Subscriptions.Jobs.PayHereWebhookProcessingJob>();
 
     // ── FX (display-only USD→AED, for showing a dirham equivalent to the UAE audience) ──
     // Short timeout on purpose: this decorates a price, so a slow provider must never hold up the

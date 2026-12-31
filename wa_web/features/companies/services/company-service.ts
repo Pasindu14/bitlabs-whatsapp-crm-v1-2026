@@ -99,4 +99,14 @@ export const CompanyService = {
       }
     );
   },
+
+  async setChatbot(id: string, enabled: boolean): Promise<Company> {
+    return executeService(
+      { context: "CompanyService", method: "setChatbot" },
+      async () => {
+        const res = await client.put<ApiSuccessBody<Company>>(`/api/v1/companies/${id}/chatbot`, { enabled });
+        return res.data.data;
+      }
+    );
+  },
 };

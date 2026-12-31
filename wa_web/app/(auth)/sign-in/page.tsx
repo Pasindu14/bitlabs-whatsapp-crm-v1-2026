@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { BadgeCheck, CircleHelp, ShieldCheck } from "lucide-react"
 import { LoginForm } from "@/features/auth/components/forms/login-form"
 import { SignInShowcase } from "@/features/auth/components/sign-in-showcase"
@@ -56,7 +57,12 @@ export default function LoginPage() {
             <ShieldCheck className="size-3.5 shrink-0 text-primary" />
             Messages are sent through Meta&apos;s official WhatsApp Business Platform.
           </p>
-          <p>&copy; {new Date().getFullYear()} Growchat</p>
+          <p>
+            &copy; {new Date().getFullYear()} Growchat{" · "}
+            <Link href="/legal" className="underline-offset-4 hover:text-foreground hover:underline">
+              Privacy, terms and refunds
+            </Link>
+          </p>
         </div>
       </main>
     </div>

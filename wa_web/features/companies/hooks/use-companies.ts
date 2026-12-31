@@ -18,6 +18,7 @@ import {
   updateCompanyAction,
   activateCompanyAction,
   deactivateCompanyAction,
+  setCompanyChatbotAction,
 } from "@/features/companies/actions/company-actions";
 import {
   useCreateCompanyDialog,
@@ -170,5 +171,29 @@ export function useDeactivateCompany() {
       toast.success("Company deactivated successfully");
     },
     onError: (error: ActionFailure) => handleErrorToast(error, "company", "deactivate"),
+  });
+}
+
+export function useSetCompanyChatbot() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+      const res = await setCompanyChatbotAction(id, enabled);
+      if (!res.success) throw res;
+      return res.data;
+    },
+    onSuccess: (company) => {
+      if (company.chatbotEnabled) {
+        toast.success(`Chatbot switched on for ${company.name}`, {
+          description: "It replies once their plan includes the chatbot and they have set it up.",
+        });
+      } else {
+        toast.success(`Chatbot switched off for ${company.name}`);
+      }
+      // Returned so the switch stays disabled until the table shows the saved value.
+      return qc.invalidateQueries({ queryKey: queryKeys.companies.all });
+    },
+    onError: (error: ActionFailure) => handleErrorToast(error, "company", "update"),
   });
 }

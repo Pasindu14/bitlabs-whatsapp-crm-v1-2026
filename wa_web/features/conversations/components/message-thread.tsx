@@ -22,6 +22,7 @@ import {
   useSetConversationBotState,
 } from "@/features/conversations/hooks/use-conversations";
 import type { ConversationBotState } from "@/features/conversations/types";
+import { canBotAnswer } from "@/features/bot/access";
 import { useBotAccess } from "@/features/bot/hooks/use-bot-access";
 import { MessageBubble } from "./message-bubble";
 import { MessageComposer } from "./message-composer";
@@ -134,7 +135,7 @@ export function MessageThread() {
       </ScrollArea>
 
       <div className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-3 pb-3 sm:px-6 sm:pb-4">
-        {botAccess.chatbot && botAccess.platformEnabled ? (
+        {canBotAnswer(botAccess) ? (
           <BotStateBanner
             conversationId={selected.id}
             botState={selected.botState}

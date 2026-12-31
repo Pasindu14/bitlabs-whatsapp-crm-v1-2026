@@ -19,4 +19,8 @@ public static class StripeCurrency
     /// currency's unit factor (1 for zero-decimal currencies, 100 otherwise).</summary>
     public static decimal ToMajorUnit(long amount, string? currency) =>
         currency is not null && ZeroDecimal.Contains(currency) ? amount : amount / 100m;
+
+    /// <summary>The reverse: what to send Stripe for a <paramref name="amount"/> in normal currency units.</summary>
+    public static long ToMinorUnit(decimal amount, string currency) =>
+        (long)Math.Round(ZeroDecimal.Contains(currency) ? amount : amount * 100m, MidpointRounding.AwayFromZero);
 }

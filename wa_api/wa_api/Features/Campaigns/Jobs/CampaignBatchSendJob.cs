@@ -78,17 +78,17 @@ public class CampaignBatchSendJob(
         }
 
         // Subscription-plane enforcement (M21): the HTTP send gate blocks an inactive / period-ended
-        // subscription, but campaigns bypassed it entirely. There is NO auto-renew — a subscription simply
-        // runs until CurrentPeriodEnd and the tenant must subscribe again — so a long-running or Recurring
+        // subscription, but campaigns bypassed it entirely. A plan ends when it isn't renewed or its card
+        // payment stays unpaid past the grace days, so a long-running or Recurring
         // campaign that crosses that boundary must stop, not keep sending free/uncounted. Pause + notify when
         // there is no active, in-period subscription. (Quota within the period is still enforced per-send below.)
         var sub = await db.Subscriptions.IgnoreQueryFilters()
             .Where(s => s.CompanyId == campaign.CompanyId
                      && s.Status == wa_api.Features.Subscriptions.Entities.SubscriptionStatus.Active)
             .OrderByDescending(s => s.CreatedAt)
-            .Select(s => new { s.CurrentPeriodEnd })
+            .Select(s => new { s.CurrentPeriodEnd, s.AutoRenews })
             .FirstOrDefaultAsync(ct);
-        if (sub is null || sub.CurrentPeriodEnd < DateTime.UtcNow)
+        if (sub is null || wa_api.Features.Subscriptions.SubscriptionAccess.EndsAt(sub.CurrentPeriodEnd, sub.AutoRenews) < DateTime.UtcNow)
         {
             campaign.Status = CampaignStatus.Paused;
             await db.SaveChangesAsync(ct);

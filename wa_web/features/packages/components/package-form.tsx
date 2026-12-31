@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, Controller, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -30,6 +31,7 @@ export function PackageForm({
 }: PackageFormProps) {
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -43,6 +45,7 @@ export function PackageForm({
       extraMessages: 10000,
       price: 0,
       currency: "USD",
+      isOnline: false,
       ...defaultValues,
     },
   });
@@ -113,6 +116,26 @@ export function PackageForm({
           <p className="text-xs text-destructive">{errors.currency.message}</p>
         )}
       </div>
+
+      <Controller
+        control={control}
+        name="isOnline"
+        render={({ field }) => (
+          <Label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal leading-normal">
+            <Checkbox
+              className="mt-0.5"
+              checked={field.value ?? false}
+              onCheckedChange={(c) => field.onChange(c === true)}
+            />
+            <div className="space-y-1">
+              <div className="text-sm font-medium">Sell online</div>
+              <p className="text-xs text-muted-foreground">
+                Customers with a running plan can buy this by card. The messages last until their plan period ends.
+              </p>
+            </div>
+          </Label>
+        )}
+      />
 
       <Button type="submit" className="w-full" disabled={isLoading}>
         {isLoading ? (

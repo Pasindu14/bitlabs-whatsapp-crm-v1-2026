@@ -106,6 +106,9 @@ function EditPlanDialog() {
                     currency: plan.currency,
                     featureFlags: plan.featureFlags as PermissionKey[],
                     isOnline: plan.isOnline,
+                    billingInterval: plan.billingInterval,
+                    billingIntervalCount: plan.billingIntervalCount,
+                    onlyForCompanyId: plan.onlyForCompanyId,
                   }
                 : undefined
             }

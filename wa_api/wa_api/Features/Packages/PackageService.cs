@@ -56,6 +56,8 @@ public class PackageService(AppDbContext db) : IPackageService
         if (await db.MessagePackages.AnyAsync(p => p.Name == name, ct))
             throw new ConflictException("PACKAGE_NAME_DUPLICATE", "A package with this name already exists.");
 
+        EnsureSellable(request.IsOnline, request.Price);
+
         var pkg = new MessagePackage
         {
             Name = name,
@@ -63,6 +65,7 @@ public class PackageService(AppDbContext db) : IPackageService
             ExtraMessages = request.ExtraMessages,
             Price = request.Price,
             Currency = NormalizeCurrency(request.Currency),
+            IsOnline = request.IsOnline,
         };
         db.MessagePackages.Add(pkg);
         await db.SaveChangesAsync(ct);
@@ -80,11 +83,14 @@ public class PackageService(AppDbContext db) : IPackageService
         if (await db.MessagePackages.AnyAsync(p => p.Id != id && p.Name == name, ct))
             throw new ConflictException("PACKAGE_NAME_DUPLICATE", "A package with this name already exists.");
 
+        EnsureSellable(request.IsOnline, request.Price);
+
         pkg.Name = name;
         pkg.Description = request.Description?.Trim();
         pkg.ExtraMessages = request.ExtraMessages;
         pkg.Price = request.Price;
         pkg.Currency = NormalizeCurrency(request.Currency);
+        pkg.IsOnline = request.IsOnline;
 
         await db.SaveChangesAsync(ct);
 
@@ -105,6 +111,15 @@ public class PackageService(AppDbContext db) : IPackageService
         pkg.IsActive = isActive;
         await db.SaveChangesAsync(ct);
         return PackageResponse.From(pkg);
+    }
+
+    private static void EnsureSellable(bool isOnline, decimal price)
+    {
+        if (isOnline && price <= 0)
+            throw new ValidationException(new Dictionary<string, string[]>
+            {
+                [nameof(CreatePackageRequest.Price)] = ["A top-up sold online needs a price above zero."],
+            });
     }
 
     private static string NormalizeCurrency(string? currency)

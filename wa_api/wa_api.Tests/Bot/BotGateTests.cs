@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using wa_api.Common.Errors;
 using wa_api.Common.Subscriptions;
@@ -8,6 +9,7 @@ using wa_api.Features.Auth;
 using wa_api.Features.Bot;
 using wa_api.Features.Bot.Entities;
 using wa_api.Features.ClinicCrm.Entities;
+using wa_api.Features.Companies;
 using wa_api.Features.Plans.Entities;
 using wa_api.Features.Subscriptions.Entities;
 using wa_api.Infrastructure.Persistence;
@@ -56,6 +58,18 @@ public class BotGateTests
             Id = Guid.NewGuid(), CompanyId = companyId, PlanId = plan.Id, Status = status,
             CurrentPeriodStart = now.AddDays(-10), CurrentPeriodEnd = now.AddDays(periodEndsInDays),
             CreatedAt = now.AddDays(-createdDaysAgo), UpdatedAt = now, IsActive = true,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The company row with SuperAdmin's chatbot switch set.</summary>
+    private static async Task SwitchOnAsync(AppDbContext db, Guid companyId, bool on = true)
+    {
+        var now = DateTime.UtcNow;
+        db.Companies.Add(new Company
+        {
+            Id = companyId, Name = $"Company {companyId}", ChatbotEnabled = on,
+            CreatedAt = now, UpdatedAt = now, IsActive = true,
         });
         await db.SaveChangesAsync();
     }
@@ -143,6 +157,7 @@ public class BotGateTests
     {
         await using var db = NewDb();
         var company = Guid.NewGuid();
+        await SwitchOnAsync(db, company);
         await SubscribeAsync(db, company, [Permission.ManageBot]);
         await EnableProfileAsync(db, company);
 
@@ -151,10 +166,48 @@ public class BotGateTests
     }
 
     [Fact]
+    public async Task ACompanySuperAdminHasNotSwitchedOn_IsNeverLive_HoweverItSetsItselfUp()
+    {
+        await using var db = NewDb();
+        var company = Guid.NewGuid();
+        await SwitchOnAsync(db, company, on: false);
+        await SubscribeAsync(db, company, [Permission.ManageBot]);
+        await EnableProfileAsync(db, company);
+
+        Assert.False(await NewGate(db).IsLiveAsync(company));
+    }
+
+    [Fact]
+    public void ANewCompany_StartsWithTheChatbotOff() => Assert.False(new Company().ChatbotEnabled);
+
+    [Fact]
+    public async Task SuperAdminSwitch_TakesEffectAtOnce_InBothDirections_DespiteTheCache()
+    {
+        await using var db = NewDb();
+        var company = Guid.NewGuid();
+        await SwitchOnAsync(db, company, on: false);
+        await SubscribeAsync(db, company, [Permission.ManageBot]);
+        await EnableProfileAsync(db, company);
+        var gate = NewGate(db, cacheSeconds: 300);
+        var companies = new CompanyService(db, gate, NullLogger<CompanyService>.Instance);
+
+        Assert.False(await gate.IsLiveAsync(company));                  // "off" is now the remembered answer
+
+        Assert.True((await companies.SetChatbotAsync(company, true)).ChatbotEnabled);
+        Assert.True(await gate.IsLiveAsync(company));
+
+        Assert.False((await companies.SetChatbotAsync(company, false)).ChatbotEnabled);
+        Assert.False(await gate.IsLiveAsync(company));
+
+        await Assert.ThrowsAsync<NotFoundException>(() => companies.SetChatbotAsync(Guid.NewGuid(), true));
+    }
+
+    [Fact]
     public async Task APlanWithoutTheChatbot_IsNeverLive_EvenWithAnEnabledProfile()
     {
         await using var db = NewDb();
         var company = Guid.NewGuid();
+        await SwitchOnAsync(db, company);
         await SubscribeAsync(db, company, [Permission.LiveMessage, Permission.ScheduleCampaign]);
         await EnableProfileAsync(db, company);
 
@@ -166,6 +219,7 @@ public class BotGateTests
     {
         await using var db = NewDb();
         var company = Guid.NewGuid();
+        await SwitchOnAsync(db, company);
         await SubscribeAsync(db, company, [Permission.ManageBot]);
         var gate = NewGate(db);
 
@@ -191,6 +245,8 @@ public class BotGateTests
         await using var db = NewDb();
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
+        await SwitchOnAsync(db, a);
+        await SwitchOnAsync(db, b);
         await SubscribeAsync(db, a, [Permission.ManageBot]);
         await SubscribeAsync(db, b, [Permission.ManageBot]);
         await EnableProfileAsync(db, a);
@@ -205,6 +261,7 @@ public class BotGateTests
     {
         await using var db = NewDb();
         var company = Guid.NewGuid();
+        await SwitchOnAsync(db, company);
         await SubscribeAsync(db, company, [Permission.ManageBot]);
         var gate = NewGate(db, cacheSeconds: 300);
 

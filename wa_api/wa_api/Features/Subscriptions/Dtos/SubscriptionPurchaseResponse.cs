@@ -17,11 +17,12 @@ public record SubscriptionPurchaseResponse(
     decimal Price,
     string Currency,
     DateTime CreatedAt,
-    Guid? PayHereOrderId
+    Guid? PayHereOrderId,
+    string? StripeInvoiceId
 )
 {
     public static SubscriptionPurchaseResponse From(SubscriptionPurchase p)
         => new(p.Id, p.CompanyId, p.SubscriptionId, p.PlanId, p.PlanName, p.Mode,
                p.MessagesAdded, p.PeriodDays, p.BalanceAfter, p.PeriodEndAfter,
-               p.Price, p.Currency, p.CreatedAt, p.PayHereOrderId);
+               p.Price, p.Currency, p.CreatedAt, p.PayHereOrderId, p.StripeInvoiceId);
 }

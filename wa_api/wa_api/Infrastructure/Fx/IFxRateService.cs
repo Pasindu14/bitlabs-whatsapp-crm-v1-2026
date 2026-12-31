@@ -2,8 +2,8 @@ namespace wa_api.Infrastructure.Fx;
 
 /// <summary>
 /// Supplies the USD→AED reference rate used to <b>display</b> an indicative dirham price next to a
-/// USD plan price. This never touches what a customer is charged — PayHere cannot process AED at
-/// all (LKR/USD/GBP/EUR/AUD only), so every order stays USD-denominated.
+/// USD plan price. This never touches what a customer is charged: Stripe is always sent the plan's own price
+/// and currency.
 /// </summary>
 public interface IFxRateService
 {

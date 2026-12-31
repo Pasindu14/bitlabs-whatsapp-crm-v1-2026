@@ -50,7 +50,7 @@ public class SubscriptionGate(AppDbContext db, ITenantContext tenant) : ISubscri
             throw new BusinessRuleException("SUBSCRIPTION_INACTIVE",
                 "Your company has no active subscription. Contact your platform administrator.");
 
-        if (sub.CurrentPeriodEnd < DateTime.UtcNow)
+        if (sub.AccessEndsAt < DateTime.UtcNow)
             throw new BusinessRuleException("SUBSCRIPTION_INACTIVE",
                 "Your subscription period has ended. Contact your platform administrator.");
 
@@ -71,7 +71,7 @@ public class SubscriptionGate(AppDbContext db, ITenantContext tenant) : ISubscri
             .OrderByDescending(s => s.CreatedAt)
             .FirstOrDefaultAsync(ct);
 
-        if (sub is null || sub.CurrentPeriodEnd < DateTime.UtcNow)
+        if (sub is null || sub.AccessEndsAt < DateTime.UtcNow)
             return 0;
 
         return Math.Max(0, sub.Plan.MonthlyMessageQuota + sub.ExtraMessageCredits - sub.MessagesUsedThisPeriod);

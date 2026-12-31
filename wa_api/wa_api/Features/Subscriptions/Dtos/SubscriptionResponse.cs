@@ -23,7 +23,14 @@ public record SubscriptionResponse(
     DateTime? CurrentPeriodEnd,
     bool IsActive,
     bool HasSubscription,
-    DateTime? CreatedAt
+    DateTime? CreatedAt,
+    /// <summary>The customer pays for this plan by card (as opposed to us assigning it).</summary>
+    bool PaidByCard = false,
+    /// <summary>The card is charged again at <c>CurrentPeriodEnd</c>.</summary>
+    bool AutoRenews = false,
+    DateTime? PaymentFailedAt = null,
+    /// <summary>When sending stops. A few days after <c>CurrentPeriodEnd</c> while a renewal is unpaid.</summary>
+    DateTime? AccessEndsAt = null
 )
 {
     /// <summary>The empty shape for a company with no active subscription.</summary>

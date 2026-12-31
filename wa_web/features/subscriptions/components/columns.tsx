@@ -108,7 +108,7 @@ export function getSubscriptionColumns(
     },
     {
       accessorKey: "currentPeriodEnd",
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Expires" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Renews or ends" />,
       cell: ({ row }) => {
         const end = row.original.currentPeriodEnd;
         return (
@@ -118,6 +118,18 @@ export function getSubscriptionColumns(
         );
       },
       size: 130,
+    },
+    {
+      id: "renewal",
+      header: "Card payment",
+      enableSorting: false,
+      cell: ({ row }) => {
+        const s = row.original;
+        if (!s.paidByCard) return <span className="text-muted-foreground">Set by us</span>;
+        if (s.paymentFailedAt) return <Badge variant="destructive">Payment failed</Badge>;
+        return s.autoRenews ? <Badge>Renews by card</Badge> : <Badge variant="secondary">Renewal off</Badge>;
+      },
+      size: 140,
     },
     {
       id: "actions",
@@ -138,7 +150,8 @@ export function getSubscriptionColumns(
               <DropdownMenuItem onClick={() => openHistory(s.companyId)}>
                 View history
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openChange(s.companyId)}>
+              {/* A card plan is changed by the customer, or cancelled first. The API refuses it too. */}
+              <DropdownMenuItem disabled={s.paidByCard} onClick={() => openChange(s.companyId)}>
                 Change plan
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => openAddPackage(s.companyId)}>

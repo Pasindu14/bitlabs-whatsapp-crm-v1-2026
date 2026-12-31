@@ -1,13 +1,10 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using wa_api.Common.Errors;
 using wa_api.Common.Tenancy;
 using wa_api.Features.Billing;
 using wa_api.Features.Billing.Dtos;
-using wa_api.Features.Subscriptions.Dtos;
-using wa_api.Features.Subscriptions.Entities;
-using wa_api.Infrastructure.PayHere;
 using wa_api.Infrastructure.Persistence;
 using wa_api.Infrastructure.Stripe;
 
@@ -25,7 +22,7 @@ public class MySubscriptionController(
     ISubscriptionService service,
     IInvoiceService invoiceService,
     IStripeService stripeService,
-    IPayHereService payHereService,
+    IBillingCheckoutService billing,
     AppDbContext db,
     ITenantContext tenant) : ControllerBase
 {
@@ -48,9 +45,8 @@ public class MySubscriptionController(
     }
 
     /// <summary>
-    /// GET /api/v1/my-subscription/subscription-history — every SuperAdmin plan
-    /// assignment/change for the calling company, newest first (the manual counterpart to
-    /// Stripe invoices, since assignment in this phase is SuperAdmin-only, not self-checkout).
+    /// GET /api/v1/my-subscription/subscription-history — every plan period this
+    /// company was given or paid for, newest first.
     /// </summary>
     [HttpGet("subscription-history")]
     public async Task<IActionResult> GetSubscriptionHistory(CancellationToken ct)
@@ -62,121 +58,65 @@ public class MySubscriptionController(
         return Ok(ResponseHelper.Ok(result, CorrelationId));
     }
 
-    /// <summary>
-    /// GET /api/v1/my-subscription/available-plans — active plans purchasable via self-service
-    /// checkout, either through Stripe (<c>StripePriceId</c> set) or PayHere (<c>IsOnline</c>).
-    /// Read by any authenticated company user to populate the "Upgrade" plan picker.
-    /// </summary>
+    /// <summary>GET /api/v1/my-subscription/available-plans — plans this company can buy by card.</summary>
     [HttpGet("available-plans")]
-    public async Task<IActionResult> GetAvailablePlans(CancellationToken ct)
-    {
-        var plans = await db.Plans
-            .AsNoTracking()
-            .Where(p => p.IsActive && (p.StripePriceId != null || p.IsOnline))
-            .OrderBy(p => p.Price)
-            .Select(p => new AvailablePlanResponse(
-                p.Id, p.Name, p.MonthlyMessageQuota, p.Price, p.Currency, p.StripePriceId, p.IsOnline))
-            .ToListAsync(ct);
+    public async Task<IActionResult> GetAvailablePlans(CancellationToken ct) =>
+        Ok(ResponseHelper.Ok(await billing.GetPlansAsync(CompanyId, ct), CorrelationId));
 
-        return Ok(ResponseHelper.Ok(plans, CorrelationId));
-    }
+    /// <summary>GET /api/v1/my-subscription/available-top-ups — one-time message top-ups; empty without a running plan.</summary>
+    [HttpGet("available-top-ups")]
+    public async Task<IActionResult> GetAvailableTopUps(CancellationToken ct) =>
+        Ok(ResponseHelper.Ok(await billing.GetTopUpsAsync(CompanyId, ct), CorrelationId));
 
-    /// <summary>
-    /// POST /api/v1/my-subscription/checkout — creates a Stripe Checkout session and returns
-    /// the redirect URL. <b>CompanyAdmin only.</b>
-    /// </summary>
+    /// <summary>POST /api/v1/my-subscription/checkout — records consent, returns Stripe's page for a renewing plan.</summary>
     [HttpPost("checkout")]
     [Authorize(Roles = "CompanyAdmin")]
-    public async Task<IActionResult> CreateCheckout([FromBody] CheckoutRequest request, CancellationToken ct)
+    public async Task<IActionResult> CreateCheckout([FromBody] CheckoutRequest request, CancellationToken ct) =>
+        Ok(ResponseHelper.Ok(new CheckoutSessionResponse(await billing.StartPlanAsync(CompanyId, UserId, request, ct)), CorrelationId));
+
+    /// <summary>POST /api/v1/my-subscription/top-up-checkout — records consent, returns Stripe's page for a top-up.</summary>
+    [HttpPost("top-up-checkout")]
+    [Authorize(Roles = "CompanyAdmin")]
+    public async Task<IActionResult> CreateTopUpCheckout([FromBody] CheckoutRequest request, CancellationToken ct) =>
+        Ok(ResponseHelper.Ok(new CheckoutSessionResponse(await billing.StartTopUpAsync(CompanyId, UserId, request, ct)), CorrelationId));
+
+    /// <summary>POST /api/v1/my-subscription/cancel-renewal — no more charges; the plan runs until the paid period ends.</summary>
+    [HttpPost("cancel-renewal")]
+    [Authorize(Roles = "CompanyAdmin")]
+    public async Task<IActionResult> CancelRenewal(CancellationToken ct)
     {
-        if (tenant.CompanyId is not { } companyId)
-            throw new AuthorizationException("checkout");
-
-        var plan = await db.Plans.FindAsync([request.PlanId], ct)
-            ?? throw new NotFoundException("Plan", request.PlanId);
-
-        if (!plan.IsActive)
-            throw new BusinessRuleException("PLAN_INACTIVE", "The selected plan is inactive.");
-
-        if (string.IsNullOrWhiteSpace(plan.StripePriceId))
-            throw new BusinessRuleException(
-                "PLAN_NOT_SELF_SERVICE",
-                "This plan cannot be purchased via self-service checkout. Contact your platform administrator.");
-
-        var company = await db.Companies.FindAsync([companyId], ct)
-            ?? throw new NotFoundException("Company", companyId);
-
-        var customerId = await stripeService.EnsureCustomerAsync(
-            companyId, company.Name, company.Email, ct);
-
-        var url = await stripeService.CreateCheckoutSessionAsync(
-            customerId, plan.StripePriceId, companyId, ct);
-
-        return Ok(ResponseHelper.Ok(new CheckoutSessionResponse(url), CorrelationId));
+        await billing.CancelRenewalAsync(CompanyId, ct);
+        return Ok(ResponseHelper.Ok(await service.GetMineAsync(ct), CorrelationId));
     }
 
-    /// <summary>
-    /// POST /api/v1/my-subscription/portal — creates a Stripe Billing Portal session and returns
-    /// the redirect URL. <b>CompanyAdmin only.</b> Requires the company to already have a Stripe
-    /// subscription (i.e. they completed checkout at least once).
-    /// </summary>
+    /// <summary>POST /api/v1/my-subscription/resume-renewal — undoes cancel-renewal before the period ends.</summary>
+    [HttpPost("resume-renewal")]
+    [Authorize(Roles = "CompanyAdmin")]
+    public async Task<IActionResult> ResumeRenewal(CancellationToken ct)
+    {
+        await billing.ResumeRenewalAsync(CompanyId, ct);
+        return Ok(ResponseHelper.Ok(await service.GetMineAsync(ct), CorrelationId));
+    }
+
+    /// <summary>POST /api/v1/my-subscription/portal — Stripe's own page, where the customer can change their card.</summary>
     [HttpPost("portal")]
     [Authorize(Roles = "CompanyAdmin")]
     public async Task<IActionResult> CreatePortal(CancellationToken ct)
     {
-        if (tenant.CompanyId is not { } companyId)
-            throw new AuthorizationException("portal");
-
-        var company = await db.Companies.FindAsync([companyId], ct)
-            ?? throw new NotFoundException("Company", companyId);
+        var company = await db.Companies.FindAsync([CompanyId], ct)
+            ?? throw new NotFoundException("Company", CompanyId);
 
         if (string.IsNullOrWhiteSpace(company.StripeCustomerId))
-            throw new BusinessRuleException(
-                "NO_STRIPE_SUBSCRIPTION",
-                "No Stripe billing account found. Complete a checkout first or contact your administrator.");
+            throw new BusinessRuleException("NO_CARD_SUBSCRIPTION", "You have no plan paid by card.");
 
         var url = await stripeService.CreatePortalSessionAsync(company.StripeCustomerId, ct);
         return Ok(ResponseHelper.Ok(new PortalSessionResponse(url), CorrelationId));
     }
 
-    /// <summary>
-    /// POST /api/v1/my-subscription/payhere-checkout — creates a Pending <see cref="PayHereOrder"/>
-    /// and returns the signed payload for <c>payhere.startPayment()</c>. <b>CompanyAdmin only.</b>
-    /// Unlike Stripe this is a one-time payment (no recurring auto-billing): the outcome is applied
-    /// by <c>PayHereWebhookProcessingJob</c> once PayHere's notify callback confirms payment.
-    /// </summary>
-    [HttpPost("payhere-checkout")]
-    [Authorize(Roles = "CompanyAdmin")]
-    public async Task<IActionResult> CreatePayHereCheckout([FromBody] PayHereCheckoutRequest request, CancellationToken ct)
-    {
-        if (tenant.CompanyId is not { } companyId)
-            throw new AuthorizationException("payhere-checkout");
+    private Guid CompanyId => tenant.CompanyId ?? throw new AuthorizationException("billing");
 
-        var plan = await db.Plans.FindAsync([request.PlanId], ct)
-            ?? throw new NotFoundException("Plan", request.PlanId);
-
-        if (!plan.IsActive)
-            throw new BusinessRuleException("PLAN_INACTIVE", "The selected plan is inactive.");
-
-        if (!plan.IsOnline)
-            throw new BusinessRuleException(
-                "PLAN_NOT_SELF_SERVICE",
-                "This plan cannot be purchased via self-service checkout. Contact your platform administrator.");
-
-        var company = await db.Companies.FindAsync([companyId], ct)
-            ?? throw new NotFoundException("Company", companyId);
-
-        var order = new PayHereOrder
-        {
-            CompanyId = companyId,
-            PlanId = plan.Id,
-            Amount = plan.Price,
-            Currency = plan.Currency,
-        };
-        db.PayHereOrders.Add(order);
-        await db.SaveChangesAsync(ct);
-
-        var payload = payHereService.BuildCheckoutPayload(order, plan, company);
-        return Ok(ResponseHelper.Ok(payload, CorrelationId));
-    }
+    private Guid UserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"), out var id)
+            ? id
+            : throw new AuthorizationException("billing");
 }

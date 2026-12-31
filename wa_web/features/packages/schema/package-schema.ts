@@ -31,7 +31,9 @@ export const createPackageSchema = z.object({
     .transform((v) => v.toUpperCase())
     .optional()
     .or(z.literal("").transform(() => undefined)),
-});
+  // Customers can buy this top-up themselves by card.
+  isOnline: z.boolean().default(false),
+}).refine((p) => !p.isOnline || p.price > 0, { path: ["price"], message: "A top-up sold online needs a price above zero" });
 
 /** Update schema is identical to create. */
 export const updatePackageSchema = createPackageSchema;

@@ -77,4 +77,12 @@ public class CompaniesController(ICompanyService companyService) : ControllerBas
         var result = await companyService.DeactivateAsync(id, ct);
         return Ok(ResponseHelper.Ok(result, CorrelationId));
     }
+
+    /// <summary>PUT /api/v1/companies/{id}/chatbot — switch the company's chatbot on or off.</summary>
+    [HttpPut("{id:guid}/chatbot")]
+    public async Task<IActionResult> SetChatbot(Guid id, SetChatbotRequest request, CancellationToken ct)
+    {
+        var result = await companyService.SetChatbotAsync(id, request.Enabled!.Value, ct);
+        return Ok(ResponseHelper.Ok(result, CorrelationId));
+    }
 }

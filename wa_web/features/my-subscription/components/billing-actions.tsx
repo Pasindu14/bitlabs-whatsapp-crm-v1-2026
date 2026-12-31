@@ -1,157 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import Script from "next/script";
-import { ExternalLink, Settings2, Loader2, CreditCard } from "lucide-react";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAvailablePlans, useCreatePayHereCheckout, useMySubscription, useRefreshAfterPayHere } from "@/features/my-subscription/hooks/use-my-subscription";
-import {
-  createCheckoutSessionAction,
-  createPortalSessionAction,
-} from "@/features/my-subscription/actions/my-subscription-actions";
-import { useUsdToAedRate } from "@/features/fx/hooks/use-fx";
 import { formatDirhamFirst, formatUsdApprox } from "@/features/fx/format";
-import type { AvailablePlan, PayHereCheckoutPayload } from "@/features/my-subscription/types";
+import { useUsdToAedRate } from "@/features/fx/hooks/use-fx";
+import { ConsentDialog } from "@/features/my-subscription/components/consent-dialog";
+import { formatCount, formatDay, formatMoney, formatPeriod } from "@/features/my-subscription/format";
+import { useAvailablePlans, useMySubscription, usePlanCheckout } from "@/features/my-subscription/hooks/use-my-subscription";
+import type { AvailablePlan } from "@/features/my-subscription/types";
+import { cn } from "@/lib/utils";
 
-const currFmt = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
-const numFmt = new Intl.NumberFormat("en-US");
-
-const PAYHERE_SCRIPT_SRC = "https://www.payhere.lk/lib/payhere.js";
-
-// PayHere's onsite JS expects snake_case fields, distinct from our camelCase API payload.
-declare global {
-  interface Window {
-    payhere?: {
-      startPayment: (payload: Record<string, unknown>) => void;
-      onCompleted?: (orderId: string) => void;
-      onDismissed?: () => void;
-      onError?: (error: string) => void;
-    };
-  }
-}
-
-function toPayHerePayload(payload: PayHereCheckoutPayload) {
-  return {
-    sandbox: payload.sandbox,
-    merchant_id: payload.merchantId,
-    return_url: payload.returnUrl,
-    cancel_url: payload.cancelUrl,
-    notify_url: payload.notifyUrl,
-    order_id: payload.orderId,
-    items: payload.items,
-    amount: payload.amount,
-    currency: payload.currency,
-    hash: payload.hash,
-    first_name: payload.firstName,
-    last_name: payload.lastName,
-    email: payload.email,
-    phone: payload.phone,
-    address: payload.address,
-    city: payload.city,
-    country: payload.country,
-  };
-}
-
-/**
- * CompanyAdmin-only billing controls.
- * Renders available plans (Stripe checkout and/or PayHere onsite popup) and a "Manage Billing" portal link.
- */
+/** CompanyAdmin only. The plans we have put online, each activated through the consent dialog. */
 export function BillingActionsCard() {
   const { data: plans, isLoading, isError } = useAvailablePlans();
   const { data: fxRate } = useUsdToAedRate();
   const { data: current } = useMySubscription();
-  const [loadingPlanId, setLoadingPlanId] = useState<string | null>(null);
-  const [portalLoading, setPortalLoading] = useState(false);
-  const [payHereLoadingId, setPayHereLoadingId] = useState<string | null>(null);
-  const [payHereReady, setPayHereReady] = useState(false);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const checkout = usePlanCheckout();
 
-  const createPayHereCheckout = useCreatePayHereCheckout();
-  const refreshAfterPayHere = useRefreshAfterPayHere();
-
-  async function handleStripeCheckout(planId: string) {
-    setLoadingPlanId(planId);
-    try {
-      const res = await createCheckoutSessionAction(planId);
-      if (!res.success) {
-        toast.error(res.error ?? "Could not start checkout.");
-        return;
-      }
-      window.location.href = res.data;
-    } catch {
-      toast.error("Unexpected error starting checkout.");
-    } finally {
-      setLoadingPlanId(null);
-    }
-  }
-
-  async function handlePortal() {
-    setPortalLoading(true);
-    try {
-      const res = await createPortalSessionAction();
-      if (!res.success) {
-        toast.error(res.error ?? "Could not open billing portal.");
-        return;
-      }
-      window.open(res.data, "_blank", "noopener,noreferrer");
-    } catch {
-      toast.error("Unexpected error opening billing portal.");
-    } finally {
-      setPortalLoading(false);
-    }
-  }
-
-  async function handlePayHereCheckout(plan: AvailablePlan) {
-    if (!payHereReady || !window.payhere) {
-      toast.error("Payment provider is still loading — try again in a moment.");
-      return;
-    }
-
-    setPayHereLoadingId(plan.id);
-    try {
-      const payload = await createPayHereCheckout.mutateAsync({ planId: plan.id });
-
-      window.payhere.onCompleted = () => {
-        toast.success("Payment successful — your plan will update shortly.");
-        refreshAfterPayHere();
-      };
-      window.payhere.onDismissed = () => {
-        toast.info("Checkout dismissed.");
-      };
-      window.payhere.onError = (error: string) => {
-        toast.error(`Payment error: ${error}`);
-      };
-
-      window.payhere.startPayment(toPayHerePayload(payload));
-    } catch {
-      // createPayHereCheckout's onError already toasts the specific failure.
-    } finally {
-      setPayHereLoadingId(null);
-    }
-  }
-
-  const anyLoading = loadingPlanId !== null || payHereLoadingId !== null;
+  const paysByCard = Boolean(current?.paidByCard);
+  // Looked up, not copied, so an open dialog follows a price change instead of showing the old one.
+  const chosen = plans?.find((p) => p.id === chosenId);
 
   return (
     <Card className="rounded-xl">
-      <Script src={PAYHERE_SCRIPT_SRC} strategy="afterInteractive" onLoad={() => setPayHereReady(true)} />
-
       <CardHeader>
-        <CardTitle className="text-[15px]">Plans and billing</CardTitle>
-        <CardDescription>Move to a bigger plan, or top up when you&apos;re running low.</CardDescription>
-        <CardAction>
-          <Button variant="outline" size="sm" onClick={handlePortal} disabled={portalLoading} className="rounded-full">
-            {portalLoading ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Settings2 data-icon="inline-start" />}
-            Manage billing
-          </Button>
-        </CardAction>
+        <CardTitle className="text-[15px]">Plans</CardTitle>
+        <CardDescription>
+          {paysByCard
+            ? "To change plan, cancel renewal and activate the new one when your current plan ends."
+            : "Pay by card. Your plan renews by itself until you cancel."}
+        </CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="space-y-4">
         {isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {[1, 2].map((i) => (
@@ -169,7 +53,8 @@ export function BillingActionsCard() {
             {plans.map((plan) => {
               const dirhamFirst = formatDirhamFirst(plan.price, plan.currency, fxRate?.rate);
               const usdApprox = !dirhamFirst ? formatUsdApprox(plan.price, plan.currency, fxRate?.rate) : null;
-              const isCurrent = current?.hasSubscription && current.planName === plan.name;
+              const isCurrent = current?.hasSubscription && current.planId === plan.id;
+              const period = formatPeriod(plan.billingInterval, plan.billingIntervalCount);
               return (
                 <div
                   key={plan.id}
@@ -182,7 +67,7 @@ export function BillingActionsCard() {
                     <div>
                       <p className="text-[16px] font-medium">{plan.name}</p>
                       <p className="mt-0.5 text-[13px] text-muted-foreground">
-                        {numFmt.format(plan.monthlyMessageQuota)} messages a month
+                        {formatCount(plan.monthlyMessageQuota)} messages every {period}
                       </p>
                     </div>
                     {isCurrent && (
@@ -195,8 +80,8 @@ export function BillingActionsCard() {
                   <div>
                     {/* Dirhams lead for the UAE audience, but the USD line below is the real charge. */}
                     <p className="text-[1.75rem] leading-none font-light tracking-[-0.02em] tabular-nums">
-                      {dirhamFirst ? dirhamFirst.aed : currFmt(plan.price, plan.currency)}
-                      <span className="ml-1 text-[13px] text-muted-foreground">a month</span>
+                      {dirhamFirst ? `≈ ${dirhamFirst.aed}` : formatMoney(plan.price, plan.currency)}
+                      <span className="ml-1 text-[13px] text-muted-foreground">every {period}</span>
                     </p>
                     {dirhamFirst ? (
                       <p className="mt-1 text-[12px] text-muted-foreground">{dirhamFirst.usd} charged in USD</p>
@@ -205,49 +90,63 @@ export function BillingActionsCard() {
                     )}
                   </div>
 
-                  <div className="mt-auto flex flex-wrap gap-2">
-                    {plan.stripePriceId && (
-                      <Button size="sm" onClick={() => handleStripeCheckout(plan.id)} disabled={anyLoading} className="rounded-full">
-                        {loadingPlanId === plan.id ? (
-                          <Loader2 className="animate-spin" data-icon="inline-start" />
-                        ) : (
-                          <ExternalLink data-icon="inline-start" />
-                        )}
-                        Subscribe with card
-                      </Button>
-                    )}
-                    {plan.payHereEnabled && (
-                      <Button
-                        size="sm"
-                        variant={plan.stripePriceId ? "outline" : "default"}
-                        onClick={() => handlePayHereCheckout(plan)}
-                        disabled={anyLoading}
-                        className="rounded-full"
-                      >
-                        {payHereLoadingId === plan.id ? (
-                          <Loader2 className="animate-spin" data-icon="inline-start" />
-                        ) : (
-                          <CreditCard data-icon="inline-start" />
-                        )}
-                        Pay with PayHere
-                      </Button>
-                    )}
-                  </div>
+                  {!paysByCard && (
+                    <Button size="sm" onClick={() => setChosenId(plan.id)} className="mt-auto self-start rounded-full">
+                      Activate subscription
+                    </Button>
+                  )}
                 </div>
               );
             })}
           </div>
         )}
 
-        {/* Disclosure: whichever currency isn't the plan's native one is an indicative conversion,
-            not the charge — say so plainly for both directions. */}
+        {/* Whichever currency isn't the plan's own is a conversion, not the charge. */}
         {fxRate && plans?.some((p) => ["USD", "AED"].includes(p.currency?.toUpperCase())) && (
           <p className="text-[12px] leading-relaxed text-muted-foreground">
-            Prices in a second currency are a guide, converted at {fxRate.rate} AED per USD. You pay in the
-            plan&apos;s own currency, and your bank may add its own conversion fee.
+            Prices marked ≈ are a guide, converted at {fxRate.rate} AED per USD. You pay in the plan&apos;s own
+            currency, and your bank may add its own conversion fee.
           </p>
         )}
       </CardContent>
+
+      {chosen && (
+        <ConsentDialog
+          key={chosen.consentText}
+          offer={{
+            title: `Activate ${chosen.name}`,
+            facts: [
+              { label: "Charged today", value: formatMoney(chosen.price, chosen.currency) },
+              {
+                label: "Then",
+                value: `${formatMoney(chosen.price, chosen.currency)} every ${formatPeriod(chosen.billingInterval, chosen.billingIntervalCount)}`,
+              },
+              { label: "Next charge", value: formatDay(nextCharge(chosen).toISOString()) },
+              { label: "Messages", value: `${formatCount(chosen.monthlyMessageQuota)} each time` },
+              ...(current?.hasSubscription && current.messagesRemaining > 0
+                ? [{ label: "Carried over, once", value: `${formatCount(current.messagesRemaining)} messages` }]
+                : []),
+            ],
+            consentText: chosen.consentText,
+          }}
+          isPending={checkout.isPending || checkout.isSuccess}
+          onAgree={() => checkout.mutate({ itemId: chosen.id, consentText: chosen.consentText })}
+          onClose={() => setChosenId(null)}
+        />
+      )}
     </Card>
   );
+}
+
+/** Same rule as Stripe: a month on from the 31st lands on the last day of a shorter month. */
+function nextCharge(plan: AvailablePlan): Date {
+  const next = new Date();
+  if (plan.billingInterval === "Week") {
+    next.setDate(next.getDate() + 7 * plan.billingIntervalCount);
+    return next;
+  }
+  const day = next.getDate();
+  next.setMonth(next.getMonth() + plan.billingIntervalCount * (plan.billingInterval === "Year" ? 12 : 1));
+  if (next.getDate() !== day) next.setDate(0);
+  return next;
 }

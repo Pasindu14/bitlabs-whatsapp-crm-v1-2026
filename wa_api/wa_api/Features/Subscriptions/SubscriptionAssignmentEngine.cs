@@ -4,12 +4,8 @@ using wa_api.Features.Subscriptions.Entities;
 namespace wa_api.Features.Subscriptions;
 
 /// <summary>
-/// Pure "stack or fresh" subscription assignment math (accumulate-until-expiry model), extracted
-/// out of <see cref="SubscriptionService"/> so both the SuperAdmin manual-assign HTTP path
-/// (<see cref="SubscriptionService.AssignAsync"/>) and the PayHere webhook job — which runs with
-/// no tenant context and loads its rows via <c>IgnoreQueryFilters()</c> — share one implementation
-/// instead of maintaining the stack-vs-fresh rule in two places. Operates only on already-loaded
-/// entities; no DB or tenant-context dependency.
+/// Pure subscription math, shared by the SuperAdmin manual-assign path (<see cref="SubscriptionService"/>)
+/// and the Stripe webhook job. Works only on already-loaded entities; no DB or tenant dependency.
 /// </summary>
 public static class SubscriptionAssignmentEngine
 {
@@ -23,6 +19,11 @@ public static class SubscriptionAssignmentEngine
         var remaining = effective - sub.MessagesUsedThisPeriod;
         return sub.CurrentPeriodEnd > now && remaining > 0;
     }
+
+    /// <summary>Messages still usable on this subscription: zero once it has expired. Needs its Plan loaded.</summary>
+    public static int Leftover(Subscription sub, DateTime now) => IsLive(sub, now)
+        ? (sub.Plan?.MonthlyMessageQuota ?? 0) + sub.ExtraMessageCredits - sub.MessagesUsedThisPeriod
+        : 0;
 
     /// <summary>
     /// STACK path: folds the new plan's quota onto a LIVE subscription in place and extends the

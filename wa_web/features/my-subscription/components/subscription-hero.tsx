@@ -57,12 +57,12 @@ export function SubscriptionHero() {
                 <Fact label="Allowance" value={`${num(quota)} messages`} />
                 <Fact label="Sent this period" value={num(used)} />
                 {data.currentPeriodEnd && (
-                  <Fact label="Renews" value={dateFmt.format(new Date(data.currentPeriodEnd))} />
+                  <Fact label={data.autoRenews ? "Renews" : "Ends"} value={dateFmt.format(new Date(data.currentPeriodEnd))} />
                 )}
               </dl>
               {stacked && (
                 <p className="mt-3 text-[12px] text-[#b9dcc5]">
-                  Includes {num(data.effectiveMessageQuota - data.monthlyMessageQuota)} extra messages you bought.
+                  Includes {num(data.effectiveMessageQuota - data.monthlyMessageQuota)} extra messages.
                 </p>
               )}
             </>

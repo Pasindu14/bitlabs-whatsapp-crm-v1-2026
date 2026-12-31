@@ -75,6 +75,7 @@ public class AppDbContext(
     public DbSet<SubscriptionPurchase> SubscriptionPurchases => Set<SubscriptionPurchase>();
     public DbSet<PayHereOrder> PayHereOrders => Set<PayHereOrder>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<BillingConsent> BillingConsents => Set<BillingConsent>();
     public DbSet<ProcessedStripeEvent> ProcessedStripeEvents => Set<ProcessedStripeEvent>();
     public DbSet<Template> Templates => Set<Template>();
     public DbSet<TemplateMediaSample> TemplateMediaSamples => Set<TemplateMediaSample>();
@@ -438,8 +439,15 @@ public class AppDbContext(
                 .HasColumnType("text[]")
                 .IsRequired()
                 .HasDefaultValueSql("'{}'::text[]");
-            // Stripe Price ID — null for manual-only plans; required for self-service checkout.
+            // Legacy — checkout no longer needs it.
             e.Property(x => x.StripePriceId).HasMaxLength(100);
+            e.Property(x => x.BillingInterval).HasConversion<string>().HasMaxLength(10).IsRequired()
+                .HasDefaultValue(BillingInterval.Month).HasSentinel((BillingInterval)(-1));
+            e.Property(x => x.BillingIntervalCount).HasDefaultValue(1);
+            e.HasOne<Features.Companies.Company>()
+                .WithMany()
+                .HasForeignKey(x => x.OnlyForCompanyId)
+                .OnDelete(DeleteBehavior.Restrict);
             // Platform catalog — NO tenant query filter (shared across all companies, like Company).
         });
 
@@ -471,6 +479,7 @@ public class AppDbContext(
 
             // Extra message credits from add-on packages — defaults to 0 for existing rows.
             e.Property(x => x.ExtraMessageCredits).HasDefaultValue(0);
+            e.Ignore(x => x.AccessEndsAt);
 
             // Tenant isolation (Phase 1.1/1.3): SuperAdmin bypasses; everyone else sees only
             // their own company. IsActive is intentionally left out (mirrors WabaConnection).
@@ -492,6 +501,11 @@ public class AppDbContext(
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.PackageName).IsRequired().HasMaxLength(120);
+            // One top-up per paid checkout, whatever Stripe redelivers.
+            e.Property(x => x.StripeCheckoutSessionId).HasMaxLength(255);
+            e.HasIndex(x => x.StripeCheckoutSessionId)
+                .IsUnique()
+                .HasFilter("\"StripeCheckoutSessionId\" IS NOT NULL");
             e.Property(x => x.Price).HasColumnType("numeric(12,2)");
             e.Property(x => x.Currency).IsRequired().HasMaxLength(3).HasDefaultValue("USD");
             e.HasIndex(x => x.CompanyId);
@@ -518,6 +532,11 @@ public class AppDbContext(
             e.HasKey(x => x.Id);
             e.Property(x => x.PlanName).IsRequired().HasMaxLength(120);
             e.Property(x => x.Mode).HasConversion<string>().HasMaxLength(16).IsRequired();
+            // One granted period per paid invoice.
+            e.Property(x => x.StripeInvoiceId).HasMaxLength(100);
+            e.HasIndex(x => x.StripeInvoiceId)
+                .IsUnique()
+                .HasFilter("\"StripeInvoiceId\" IS NOT NULL");
             e.Property(x => x.Price).HasColumnType("numeric(12,2)");
             e.Property(x => x.Currency).IsRequired().HasMaxLength(3).HasDefaultValue("USD");
             e.HasIndex(x => x.CompanyId);
@@ -786,6 +805,27 @@ public class AppDbContext(
                 .WithMany()
                 .HasForeignKey(x => x.CompanyId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasQueryFilter(x => _tenant.IsSuperAdmin || x.CompanyId == _tenant.CompanyId);
+        });
+
+        modelBuilder.Entity<BillingConsent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10).IsRequired();
+            e.Property(x => x.ItemName).IsRequired().HasMaxLength(120);
+            e.Property(x => x.Price).HasColumnType("numeric(12,2)");
+            e.Property(x => x.Currency).IsRequired().HasMaxLength(3);
+            e.Property(x => x.BillingInterval).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Wording).IsRequired().HasMaxLength(1000);
+            e.Property(x => x.IpAddress).HasMaxLength(64);
+            e.Property(x => x.UserAgent).HasMaxLength(512);
+            e.Property(x => x.StripeCheckoutSessionId).HasMaxLength(255);
+            e.HasIndex(x => new { x.CompanyId, x.AcceptedAt });
+            e.HasOne<Features.Companies.Company>()
+                .WithMany()
+                .HasForeignKey(x => x.CompanyId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             e.HasQueryFilter(x => _tenant.IsSuperAdmin || x.CompanyId == _tenant.CompanyId);
         });

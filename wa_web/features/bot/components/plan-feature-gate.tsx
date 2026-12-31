@@ -48,6 +48,11 @@ export function PlanFeatureGate({
           The chatbot is switched off for the whole platform right now. You can set it up, but it will not
           reply to customers until your platform administrator switches it on.
         </div>
+      ) : feature === "chatbot" && !access.chatbotSwitchedOn ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          The chatbot isn&apos;t switched on for your company yet. You can set everything up here, but it won&apos;t
+          reply to customers until we switch it on. Contact us when you&apos;re ready.
+        </div>
       ) : null}
       {children}
     </>

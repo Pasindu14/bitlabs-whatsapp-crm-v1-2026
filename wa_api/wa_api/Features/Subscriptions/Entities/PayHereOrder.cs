@@ -25,20 +25,8 @@ public enum PayHereOrderStatus
 }
 
 /// <summary>
-/// A single PayHere checkout attempt for a company buying a <see cref="Plan"/>. Created with
-/// <see cref="PayHereOrderStatus.Pending"/> BEFORE the customer is sent to PayHere, so the notify
-/// webhook (which carries no long-lived customer object, unlike Stripe) has a row to correlate
-/// against by <c>order_id</c> — this entity's own <see cref="BaseEntity.Id"/> IS the PayHere
-/// <c>order_id</c>, so no separate order-id column is needed.
-/// <para>
-/// <see cref="Status"/> doubles as the webhook idempotency ledger: PayHere may redeliver its
-/// notify POST, and the processing job only applies effects once, guarded by
-/// <c>Status == Pending</c> inside the same transaction that flips it to a terminal state.
-/// </para>
-/// <para>
-/// Written by the webhook job (no HTTP tenant context) for the terminal-state update, so
-/// <see cref="CompanyId"/> is stamped EXPLICITLY at creation time — not via the AuditInterceptor.
-/// </para>
+/// HISTORY ONLY. Card payments moved from PayHere to Stripe; nothing writes this table any more. It stays so
+/// past purchases still show how they were paid.
 /// </summary>
 public class PayHereOrder : BaseEntity, ITenantEntity
 {

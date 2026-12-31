@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using wa_api.Common.Errors;
 using wa_api.Features.Auth;
+using wa_api.Features.Bot;
 using wa_api.Features.Companies.Dtos;
 using wa_api.Features.Users.Dtos;
 using wa_api.Infrastructure.Persistence;
 
 namespace wa_api.Features.Companies;
 
-public class CompanyService(AppDbContext db) : ICompanyService
+public class CompanyService(AppDbContext db, IBotGate botGate, ILogger<CompanyService> logger) : ICompanyService
 {
     public async Task<(IReadOnlyList<CompanyResponse> Items, int Total)> GetPagedAsync(
         int page, int pageSize, string? search, string? sortBy, string? sortOrder,
@@ -42,7 +43,7 @@ public class CompanyService(AppDbContext db) : ICompanyService
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(c => new CompanyResponse(
-                c.Id, c.Name, c.Slug, c.Email, c.Phone, c.IsActive, c.CreatedAt))
+                c.Id, c.Name, c.Slug, c.Email, c.Phone, c.IsActive, c.CreatedAt, c.ChatbotEnabled))
             .ToListAsync(ct);
 
         return (items, total);
@@ -160,6 +161,20 @@ public class CompanyService(AppDbContext db) : ICompanyService
     public Task<CompanyResponse> DeactivateAsync(Guid id, CancellationToken ct = default)
         => SetActiveAsync(id, false, ct);
 
+    public async Task<CompanyResponse> SetChatbotAsync(Guid id, bool enabled, CancellationToken ct = default)
+    {
+        var company = await db.Companies.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new NotFoundException("Company", id);
+
+        company.ChatbotEnabled = enabled;
+        await db.SaveChangesAsync(ct);
+        // The gate remembers its answer for a while; drop it so the switch takes effect on the next message.
+        botGate.Forget(id);
+        logger.LogInformation("Chatbot switched {State} for company {CompanyId}", enabled ? "on" : "off", id);
+
+        return Map(company);
+    }
+
     private async Task<CompanyResponse> SetActiveAsync(Guid id, bool isActive, CancellationToken ct)
     {
         var company = await db.Companies.FirstOrDefaultAsync(c => c.Id == id, ct)
@@ -174,7 +189,7 @@ public class CompanyService(AppDbContext db) : ICompanyService
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static CompanyResponse Map(Company c)
-        => new(c.Id, c.Name, c.Slug, c.Email, c.Phone, c.IsActive, c.CreatedAt);
+        => new(c.Id, c.Name, c.Slug, c.Email, c.Phone, c.IsActive, c.CreatedAt, c.ChatbotEnabled);
 
     private static UserResponse MapUser(User u)
         => new(u.Id, u.CompanyId, u.Company?.Name, u.FullName, u.Email, u.Role,
